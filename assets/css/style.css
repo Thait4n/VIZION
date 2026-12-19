@@ -1,0 +1,60 @@
+        /* Texture de grain papier / bruit situationniste en overlay */
+        .grain-overlay {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 9999;
+            opacity: 0.045;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+        }
+
+        /* Styles brutalistes / Dada */
+        .brutal-border {
+            border: 2px solid #0D0D0D;
+            box-shadow: 6px 6px 0px #0D0D0D;
+        }
+        .brutal-border-orange {
+            border: 2px solid #FF6C00;
+            box-shadow: 6px 6px 0px #FF6C00;
+        }
+        .brutal-border-white {
+            border: 2px solid #F4F1EA;
+            box-shadow: 6px 6px 0px #FF6C00;
+        }
+        .brutal-btn:active {
+            transform: translate(3px, 3px);
+            box-shadow: 2px 2px 0px #0D0D0D;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0D0D0D;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #FF6C00;
+        }
+
+        /* Animation de clignotement alerte Doomsday */
+        @keyframes pulse-fast {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.35; }
+        }
+        .animate-alert {
+            animation: pulse-fast 1.2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+
+        /* Transitions de vues */
+        .view-section {
+            display: none;
+            animation: fadeIn 0.35s ease-out forwards;
+        }
+        .view-section.active {
+            display: block;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
