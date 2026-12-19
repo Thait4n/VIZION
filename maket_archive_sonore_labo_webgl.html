@@ -1,0 +1,1024 @@
+<!DOCTYPE html>
+<html lang="fr" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MAKET — Archive Sonore & Maquettes</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js (WebGL 3D) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Google Fonts (Style Moneta Bold -> Syne / Komu New D -> Oswald & Space Mono) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'mk-orange': '#FF6C00',
+                        'mk-black': '#0D0D0D',
+                        'mk-paper': '#F4F1EA',
+                        'mk-yellow': '#FFD600',
+                        'mk-red': '#E63946',
+                    },
+                    fontFamily: {
+                        'display': ['"Syne"', 'sans-serif'],
+                        'condensed': ['"Oswald"', 'sans-serif'],
+                        'mono': ['"Space Mono"', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Texture de grain papier / bruit situationniste en overlay */
+        .grain-overlay {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 9999;
+            opacity: 0.045;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+        }
+
+        /* Styles brutalistes / Dada */
+        .brutal-border {
+            border: 2px solid #0D0D0D;
+            box-shadow: 6px 6px 0px #0D0D0D;
+        }
+        .brutal-border-orange {
+            border: 2px solid #FF6C00;
+            box-shadow: 6px 6px 0px #FF6C00;
+        }
+        .brutal-border-white {
+            border: 2px solid #F4F1EA;
+            box-shadow: 6px 6px 0px #FF6C00;
+        }
+        .brutal-btn:active {
+            transform: translate(3px, 3px);
+            box-shadow: 2px 2px 0px #0D0D0D;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0D0D0D;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #FF6C00;
+        }
+
+        /* Animation de clignotement alerte Doomsday */
+        @keyframes pulse-fast {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.35; }
+        }
+        .animate-alert {
+            animation: pulse-fast 1.2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+
+        /* Transitions de vues */
+        .view-section {
+            display: none;
+            animation: fadeIn 0.35s ease-out forwards;
+        }
+        .view-section.active {
+            display: block;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="bg-mk-black text-mk-paper font-mono antialiased overflow-x-hidden selection:bg-mk-orange selection:text-mk-black">
+
+    <!-- Overlay grain papier subtil -->
+    <div class="grain-overlay"></div>
+
+    <!-- ==========================================
+         BARRE DE NAVIGATION FIXE
+         ========================================== -->
+    <header class="fixed top-0 left-0 right-0 z-50 bg-mk-black/90 backdrop-blur-md border-b-2 border-mk-orange">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+            <!-- Logo MAKET -->
+            <button onclick="switchView('home')" class="flex items-center gap-2 group cursor-pointer">
+                <div class="w-8 h-8 bg-mk-orange text-mk-black font-display font-extrabold text-xl flex items-center justify-center rounded-sm group-hover:rotate-12 transition-transform">M</div>
+                <span class="font-display font-extrabold text-2xl tracking-tighter text-mk-paper">MAKET<span class="text-mk-orange">.</span></span>
+            </button>
+
+            <!-- Navigation Desktop & Mobile -->
+            <nav class="flex items-center gap-2 sm:gap-6">
+                <button onclick="switchView('home')" data-nav="home" class="nav-link font-condensed uppercase tracking-wider text-sm sm:text-base px-2 py-1 text-mk-orange border-b-2 border-mk-orange transition-colors">
+                    Labo
+                </button>
+                <button onclick="openEP('hiver')" data-nav="ep" class="nav-link font-condensed uppercase tracking-wider text-sm sm:text-base px-2 py-1 text-mk-paper hover:text-mk-orange transition-colors">
+                    Les EPs
+                </button>
+                <button onclick="switchView('releases')" data-nav="releases" class="nav-link font-condensed uppercase tracking-wider text-sm sm:text-base px-2 py-1 text-mk-paper hover:text-mk-red transition-colors flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-mk-red animate-alert"></span>
+                    Doomsday
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- ==========================================
+         VUE 1 : PAGE D'ACCUEIL ("LABO / MAKET")
+         ========================================== -->
+    <main id="view-home" class="view-section active pt-16">
+        
+        <!-- HERO SECTION AVEC WEBGL THREE.JS -->
+        <section class="relative w-full min-h-[88vh] flex flex-col justify-center overflow-hidden border-b-4 border-mk-orange">
+            <!-- Canvas WebGL en arrière-plan -->
+            <div id="hero-webgl-container" class="absolute inset-0 z-0"></div>
+            
+            <!-- Badges Dada / Situationnistes flottants -->
+            <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 w-full py-12 flex flex-col justify-between min-h-[80vh]">
+                <div class="flex flex-wrap items-center justify-between gap-4">
+                    <span class="bg-mk-orange text-mk-black font-mono text-xs font-bold uppercase px-3 py-1.5 rounded-sm tracking-widest">
+                        [ARCHIVE_SONORE // NON_MIXÉ]
+                    </span>
+                    <span class="bg-mk-black/80 border border-mk-paper/40 text-mk-paper font-mono text-xs px-3 py-1.5 rounded-sm">
+                        EST. 2026 — LABO PUBLIC
+                    </span>
+                </div>
+
+                <!-- Titre Principal -->
+                <div class="my-auto py-8">
+                    <h1 class="font-display font-extrabold text-6xl sm:text-8xl lg:text-[9rem] leading-[0.88] tracking-tighter uppercase text-mk-paper mix-blend-difference">
+                        MAKET<br>
+                        <span class="text-mk-orange">BRUT.</span>
+                    </h1>
+                    <p class="mt-6 max-w-xl bg-mk-black/85 border-l-4 border-mk-orange p-4 text-sm sm:text-base leading-relaxed text-mk-paper/90">
+                        <strong class="text-mk-orange font-condensed uppercase text-lg tracking-wide">Ici ce sont des MAQUETTES.</strong><br>
+                        Ça ne sonne pas encore parfait, et c'est le but. J'en avais marre de faire écouter mes sons uniquement à mes potes, alors je vous ouvre le dossier. Commentez, likez, choisissez votre mood.
+                    </p>
+                    <div class="mt-8 flex flex-wrap gap-4">
+                        <a href="#ab-test" class="brutal-btn bg-mk-orange text-mk-black font-condensed font-bold uppercase tracking-wider text-lg px-6 py-3 brutal-border-white hover:bg-mk-yellow transition-colors">
+                            Tester 42KM (Raw vs Mixed) ↓
+                        </a>
+                        <a href="#mood-selector" class="brutal-btn bg-mk-black text-mk-paper font-condensed font-bold uppercase tracking-wider text-lg px-6 py-3 border-2 border-mk-paper hover:bg-mk-paper hover:text-mk-black transition-colors">
+                            Choisir mon mood
+                        </a>
+                    </div>
+                </div>
+
+                <!-- Indicateur d'état 3D WebGL -->
+                <div class="flex items-center justify-between text-xs font-mono text-mk-paper/70">
+                    <span>[BOUGEZ LA SOURIS POUR DÉFORMER LA MATIÈRE]</span>
+                    <span id="webgl-state-label" class="text-mk-orange font-bold">MODE 3D : RAW_WIREFRAME</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- MODULE A/B : RAW (UNMIXED) vs MIXED ("42KM - Thatan") -->
+        <section id="ab-test" class="bg-mk-paper text-mk-black py-16 sm:py-24 px-4 sm:px-6 border-b-4 border-mk-black">
+            <div class="max-w-5xl mx-auto">
+                <div class="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
+                    <div>
+                        <span class="bg-mk-black text-mk-yellow font-mono text-xs px-2.5 py-1 uppercase font-bold">Démonstration A / B</span>
+                        <h2 class="font-display font-extrabold text-4xl sm:text-6xl uppercase tracking-tight mt-2">
+                            42KM — <span class="text-mk-orange">Thatan</span>
+                        </h2>
+                        <p class="font-mono text-sm text-mk-black/75 mt-2 max-w-lg">
+                            Bascule entre la maquette brute sortie du micro et l'extrait mixé sur SoundCloud. Regarde la sculpture 3D en haut réagir au changement.
+                        </p>
+                    </div>
+
+                    <!-- Switch A/B Brutaliste -->
+                    <div class="inline-flex bg-mk-black p-1.5 rounded-sm brutal-border self-start">
+                        <button id="btn-mode-unmix" onclick="setABMode('unmix')" class="px-5 py-2.5 font-condensed font-bold uppercase tracking-wider text-base bg-mk-orange text-mk-black transition-all">
+                            UNMIXED (Brut)
+                        </button>
+                        <button id="btn-mode-mixed" onclick="setABMode('mixed')" class="px-5 py-2.5 font-condensed font-bold uppercase tracking-wider text-base text-mk-paper hover:text-mk-orange transition-all">
+                            MIXED (SoundCloud)
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Conteneur Lecteur A/B -->
+                <div class="bg-mk-black text-mk-paper p-6 sm:p-8 brutal-border-orange rounded-sm">
+                    <!-- Panneau UNMIXED -->
+                    <div id="panel-unmix" class="block">
+                        <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-6 border-b border-mk-paper/20">
+                            <div>
+                                <div class="flex items-center gap-2">
+                                    <span class="w-3 h-3 bg-mk-red rounded-full animate-alert"></span>
+                                    <span class="font-mono text-xs text-mk-orange uppercase">VERSION_BRUTE_V1.WAV</span>
+                                </div>
+                                <h3 class="font-condensed text-2xl font-bold uppercase mt-1">Extrait non mixé (Démo brute / Prise directe)</h3>
+                            </div>
+                            <button id="btn-play-unmix" onclick="toggleUnmixAudio()" class="brutal-btn bg-mk-orange text-mk-black font-condensed font-bold uppercase px-6 py-3 text-lg flex items-center gap-2 hover:bg-mk-yellow transition-colors">
+                                <span id="unmix-play-icon">▶</span> <span id="unmix-play-text">Écouter le RAW</span>
+                            </button>
+                        </div>
+
+                        <!-- Visualisation simple de l'onde brute -->
+                        <div class="mt-6">
+                            <canvas id="ab-waveform" class="w-full h-24 bg-mk-black border border-mk-paper/20 rounded-sm"></canvas>
+                            <p class="mt-3 text-xs font-mono text-mk-paper/60">
+                                💡 <em>Note créateur :</em> Pour l'instant une simulation audio brute (synthé lo-fi saturé) est jouée si aucun fichier local n'est branché. Remplace le chemin dans le code source par ton vrai <code>assets/audio/42km_unmix.wav</code> !
+                            </p>
+                        </div>
+
+                        <!-- Balise audio cachée prête pour GitHub Pages -->
+                        <!-- TODO: Remplacer src par le chemin de votre fichier local unmix.wav sur GitHub -->
+                        <audio id="local-unmix-audio" preload="none">
+                            <!-- <source src="assets/audio/42km_unmix.wav" type="audio/wav"> -->
+                        </audio>
+                    </div>
+
+                    <!-- Panneau MIXED (Embed SoundCloud) -->
+                    <div id="panel-mixed" class="hidden">
+                        <div class="flex items-center gap-2 mb-4">
+                            <span class="w-3 h-3 bg-mk-yellow rounded-full"></span>
+                            <span class="font-mono text-xs text-mk-yellow uppercase">VERSION_MIXÉE // SOUNDCLOUD</span>
+                        </div>
+                        <div class="w-full overflow-hidden rounded-sm border-2 border-mk-orange bg-mk-black">
+                            <!-- Lecteur Embed officiel SoundCloud pour Thatan - 42KM -->
+                            <iframe 
+                                width="100%" 
+                                height="166" 
+                                scrolling="no" 
+                                frameborder="no" 
+                                allow="autoplay" 
+                                src="https://w.soundcloud.com/player/?url=https%3A//soundcloud.com/gang-720570663/thatan-42km-extrait-de-la&color=%23FF6C00&auto_play=false&hide_related=false&show_comments=true&show_user=true&show_reposts=false&show_teaser=true">
+                            </iframe>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SÉLECTEUR DE MOOD / LES 3 EPS -->
+        <section id="mood-selector" class="bg-mk-black py-20 sm:py-28 px-4 sm:px-6">
+            <div class="max-w-7xl mx-auto">
+                <div class="mb-12 text-center sm:text-left">
+                    <span class="font-mono text-xs uppercase tracking-widest text-mk-orange">[SÉLECTIONNE TON ÉTAT D'ESPRIT]</span>
+                    <h2 class="font-display font-extrabold text-4xl sm:text-6xl uppercase text-mk-paper mt-2">
+                        Dans quel <span class="bg-mk-orange text-mk-black px-2">MOOD</span> es-tu ?
+                    </h2>
+                </div>
+
+                <!-- Grille des 3 EPs façon affiches collage brutalistes -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                    
+                    <!-- EP_HIVER -->
+                    <article onclick="openEP('hiver')" class="group cursor-pointer bg-[#141923] border-2 border-mk-paper hover:border-mk-orange p-6 brutal-border-white hover:-translate-y-2 transition-all flex flex-col justify-between min-h-[420px] relative overflow-hidden">
+                        <div class="relative z-10 flex justify-between items-start">
+                            <span class="bg-mk-paper text-mk-black font-mono text-xs font-bold px-2.5 py-1 uppercase">EP_01</span>
+                            <span class="text-blue-300 font-mono text-xs uppercase">[MÉLANCOLIQUE]</span>
+                        </div>
+                        
+                        <!-- Visuel SVG abstrait façon pochette collage -->
+                        <div class="relative z-10 my-8 flex items-center justify-center">
+                            <svg class="w-40 h-40 group-hover:scale-110 transition-transform duration-500" viewBox="0 0 200 200" fill="none">
+                                <rect x="20" y="20" width="160" height="160" stroke="#F4F1EA" stroke-width="2" stroke-dasharray="6 4"/>
+                                <circle cx="100" cy="100" r="55" fill="#FF6C00" fill-opacity="0.85"/>
+                                <path d="M100 10 L100 190 M10 100 L190 100" stroke="#0D0D0D" stroke-width="6"/>
+                                <circle cx="100" cy="100" r="18" fill="#0D0D0D"/>
+                            </svg>
+                        </div>
+
+                        <div class="relative z-10">
+                            <h3 class="font-display font-extrabold text-4xl text-mk-paper group-hover:text-mk-orange transition-colors">EP_HIVER</h3>
+                            <p class="font-mono text-sm text-mk-paper/70 mt-2">
+                                Triste, introspectif, nuits blanches et synthés froids. 3 maquettes brutes.
+                            </p>
+                            <div class="mt-4 inline-flex items-center gap-2 font-condensed uppercase text-mk-orange font-bold tracking-wider">
+                                Ouvrir le visualiseur →
+                            </div>
+                        </div>
+                    </article>
+
+                    <!-- EP_ETE -->
+                    <article onclick="openEP('ete')" class="group cursor-pointer bg-[#23190B] border-2 border-mk-yellow hover:border-mk-orange p-6 brutal-border-orange hover:-translate-y-2 transition-all flex flex-col justify-between min-h-[420px] relative overflow-hidden">
+                        <div class="relative z-10 flex justify-between items-start">
+                            <span class="bg-mk-yellow text-mk-black font-mono text-xs font-bold px-2.5 py-1 uppercase">EP_02</span>
+                            <span class="text-mk-yellow font-mono text-xs uppercase">[FESTIF / SOLAIRE]</span>
+                        </div>
+                        
+                        <div class="relative z-10 my-8 flex items-center justify-center">
+                            <svg class="w-40 h-40 group-hover:rotate-45 transition-transform duration-700" viewBox="0 0 200 200" fill="none">
+                                <circle cx="100" cy="100" r="65" fill="#FFD600"/>
+                                <polygon points="100,15 118,82 185,100 118,118 100,185 82,118 15,100 82,82" fill="#FF6C00" stroke="#0D0D0D" stroke-width="3"/>
+                                <circle cx="100" cy="100" r="22" fill="#0D0D0D"/>
+                            </svg>
+                        </div>
+
+                        <div class="relative z-10">
+                            <h3 class="font-display font-extrabold text-4xl text-mk-yellow group-hover:text-mk-orange transition-colors">EP_ETE</h3>
+                            <p class="font-mono text-sm text-mk-paper/70 mt-2">
+                                Heureux, festif, grosses basses chaudes. Parfait pour les fins de journée.
+                            </p>
+                            <div class="mt-4 inline-flex items-center gap-2 font-condensed uppercase text-mk-yellow font-bold tracking-wider">
+                                Ouvrir le visualiseur →
+                            </div>
+                        </div>
+                    </article>
+
+                    <!-- EP_RAP -->
+                    <article onclick="openEP('rap')" class="group cursor-pointer bg-[#1F0B0D] border-2 border-mk-red hover:border-mk-orange p-6 brutal-border-white hover:-translate-y-2 transition-all flex flex-col justify-between min-h-[420px] relative overflow-hidden">
+                        <div class="relative z-10 flex justify-between items-start">
+                            <span class="bg-mk-red text-mk-paper font-mono text-xs font-bold px-2.5 py-1 uppercase">EP_03</span>
+                            <span class="text-mk-red font-mono text-xs uppercase">[ÉNR / BRUT]</span>
+                        </div>
+                        
+                        <div class="relative z-10 my-8 flex items-center justify-center">
+                            <svg class="w-40 h-40 group-hover:scale-110 transition-transform duration-300" viewBox="0 0 200 200" fill="none">
+                                <polygon points="30,170 100,25 170,170" fill="#E63946" stroke="#F4F1EA" stroke-width="4"/>
+                                <rect x="75" y="95" width="50" height="50" fill="#0D0D0D" stroke="#FF6C00" stroke-width="4"/>
+                                <line x1="20" y1="60" x2="180" y2="140" stroke="#F4F1EA" stroke-width="3"/>
+                            </svg>
+                        </div>
+
+                        <div class="relative z-10">
+                            <h3 class="font-display font-extrabold text-4xl text-mk-red group-hover:text-mk-orange transition-colors">EP_RAP</h3>
+                            <p class="font-mono text-sm text-mk-paper/70 mt-2">
+                                Énervé, saturé, sans filtre. Les prods les plus sales du disque dur.
+                            </p>
+                            <div class="mt-4 inline-flex items-center gap-2 font-condensed uppercase text-mk-red font-bold tracking-wider">
+                                Ouvrir le visualiseur →
+                            </div>
+                        </div>
+                    </article>
+
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- ==========================================
+         VUE 2 : PAGES DES EP & VISUALISEUR (STYLE VIZZ.FM)
+         ========================================== -->
+    <section id="view-ep" class="view-section pt-16 min-h-screen bg-mk-black">
+        <!-- Barre supérieure EP Switcher -->
+        <div class="border-b-2 border-mk-paper/20 bg-mk-black px-4 sm:px-6 py-4">
+            <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
+                <div class="flex items-center gap-3">
+                    <button onclick="switchView('home')" class="text-xs font-mono text-mk-paper/70 hover:text-mk-orange">← Retour</button>
+                    <span class="text-mk-paper/30">/</span>
+                    <h2 id="ep-header-title" class="font-display font-extrabold text-2xl sm:text-3xl text-mk-orange uppercase">EP_HIVER</h2>
+                </div>
+                <!-- Switch rapide entre les 3 EPs -->
+                <div class="flex gap-2">
+                    <button onclick="openEP('hiver')" id="tab-hiver" class="px-3 py-1 font-condensed uppercase text-sm font-bold border border-mk-paper/40 hover:bg-mk-orange hover:text-mk-black">Hiver</button>
+                    <button onclick="openEP('ete')" id="tab-ete" class="px-3 py-1 font-condensed uppercase text-sm font-bold border border-mk-paper/40 hover:bg-mk-yellow hover:text-mk-black">Été</button>
+                    <button onclick="openEP('rap')" id="tab-rap" class="px-3 py-1 font-condensed uppercase text-sm font-bold border border-mk-paper/40 hover:bg-mk-red hover:text-mk-paper">Rap</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Interface Principale Visualiseur + Liste des Tracks -->
+        <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 min-h-[calc(100vh-140px)]">
+            
+            <!-- ZONE GAUCHE : Visualiseur Audio (style vizz.fm) + Commentaires -->
+            <div class="lg:col-span-8 flex flex-col border-b-2 lg:border-b-0 lg:border-r-2 border-mk-paper/20">
+                <!-- Canvas du Visualiseur -->
+                <div class="relative bg-mk-black w-full aspect-video sm:aspect-[16/9] border-b-2 border-mk-paper/20 overflow-hidden">
+                    <canvas id="vizz-canvas" class="w-full h-full block"></canvas>
+                    
+                    <!-- Infos superposées façon vizz.fm -->
+                    <div class="absolute top-4 left-4 right-4 flex justify-between items-start pointer-events-none">
+                        <div>
+                            <span id="current-track-status" class="bg-mk-orange text-mk-black font-mono text-[10px] sm:text-xs font-bold px-2 py-0.5 uppercase">[RAW_V1]</span>
+                            <h3 id="current-track-title" class="font-display font-extrabold text-2xl sm:text-4xl text-mk-paper mt-1 drop-shadow-lg">Sélectionne une track</h3>
+                        </div>
+                        <span id="visualizer-fps" class="font-mono text-xs text-mk-paper/50 hidden sm:inline">AUDIO_REACT // ON</span>
+                    </div>
+
+                    <!-- Contrôles de lecture en bas du visualiseur -->
+                    <div class="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-mk-black via-mk-black/90 to-transparent p-4 sm:p-6 flex items-center justify-between gap-4">
+                        <div class="flex items-center gap-3">
+                            <button id="ep-play-btn" onclick="toggleEPPlayback()" class="brutal-btn bg-mk-orange text-mk-black w-12 h-12 rounded-sm font-bold text-xl flex items-center justify-center hover:bg-mk-yellow transition-colors">
+                                ▶
+                            </button>
+                            <div>
+                                <div class="font-mono text-xs text-mk-orange uppercase">Lecteur Maquette</div>
+                                <div id="ep-time-display" class="font-mono text-sm text-mk-paper">00:00 / 02:34</div>
+                            </div>
+                        </div>
+
+                        <!-- Bouton Like Interactif -->
+                        <button id="like-track-btn" onclick="toggleLikeCurrentTrack()" class="flex items-center gap-2 bg-mk-black border-2 border-mk-paper/40 hover:border-mk-orange px-4 py-2 rounded-sm transition-colors">
+                            <span id="like-icon" class="text-lg">♡</span>
+                            <span id="like-count" class="font-mono font-bold text-sm">0</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Zone Commentaires Communautaires (localStorage) -->
+                <div class="p-6 bg-[#121212] flex-1">
+                    <h4 class="font-condensed font-bold uppercase text-xl tracking-wide text-mk-orange mb-4">
+                        Avis & Timestamps des abonnés
+                    </h4>
+                    
+                    <form onsubmit="submitComment(event)" class="flex flex-col sm:flex-row gap-3 mb-6">
+                        <input id="comment-author" type="text" placeholder="Ton blase" required class="sm:w-1/4 bg-mk-black border-2 border-mk-paper/30 focus:border-mk-orange px-3 py-2 font-mono text-sm text-mk-paper outline-none">
+                        <input id="comment-text" type="text" placeholder="Ex: Le drop à 0:42 est trop chaud mais baisse le snare..." required class="flex-1 bg-mk-black border-2 border-mk-paper/30 focus:border-mk-orange px-3 py-2 font-mono text-sm text-mk-paper outline-none">
+                        <button type="submit" class="brutal-btn bg-mk-paper text-mk-black hover:bg-mk-orange font-condensed font-bold uppercase px-5 py-2 transition-colors">
+                            Envoyer
+                        </button>
+                    </form>
+
+                    <div id="comments-list" class="space-y-3 max-h-60 overflow-y-auto pr-2">
+                        <!-- Injecté dynamiquement en JS -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- ZONE DROITE : Liste des tracks de l'EP -->
+            <aside class="lg:col-span-4 bg-mk-black p-4 sm:p-6 flex flex-col">
+                <div class="flex items-center justify-between mb-4 pb-2 border-b border-mk-paper/20">
+                    <span class="font-condensed uppercase font-bold text-lg tracking-wider">Tracklist de l'EP</span>
+                    <span id="ep-mood-tag" class="font-mono text-xs text-mk-orange">MOOD_HIVER</span>
+                </div>
+
+                <div id="ep-tracklist" class="space-y-3 flex-1">
+                    <!-- Liste générée dynamiquement en JS -->
+                </div>
+
+                <div class="mt-8 p-4 border border-dashed border-mk-paper/30 text-xs font-mono text-mk-paper/60">
+                    <strong>Note GitHub :</strong> Pour lier tes vrais fichiers audio (`.mp3` ou `.wav`), modifie le tableau <code>EP_DATA</code> dans le code JavaScript.
+                </div>
+            </aside>
+        </div>
+    </section>
+
+    <!-- ==========================================
+         VUE 3 : SORTIES & DOOMSDAY COUNTDOWN
+         ========================================== -->
+    <section id="view-releases" class="view-section pt-16 min-h-screen bg-mk-black">
+        
+        <!-- SECTION DOOMSDAY COUNTDOWN -->
+        <div class="border-b-4 border-mk-red bg-[#140505] py-16 sm:py-24 px-4 sm:px-6 text-center relative overflow-hidden">
+            <div class="max-w-5xl mx-auto relative z-10">
+                <div class="inline-flex items-center gap-2 bg-mk-red text-mk-paper font-mono text-xs font-bold uppercase px-4 py-1.5 mb-6 animate-alert">
+                    ⚠ ALERTE DROP // MODE DOOMSDAY ACTIVÉ
+                </div>
+
+                <h2 class="font-display font-extrabold text-4xl sm:text-7xl uppercase tracking-tight text-mk-paper">
+                    Prochaine sortie :<br>
+                    <span id="doomsday-title" class="text-mk-orange">42KM (VERSION FINALE)</span>
+                </h2>
+
+                <!-- Horloge Géante -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 sm:gap-6 mt-12">
+                    <div class="bg-mk-black border-2 border-mk-orange p-4 sm:p-6 brutal-border-white">
+                        <div id="cd-days" class="font-condensed font-bold text-5xl sm:text-7xl text-mk-orange">00</div>
+                        <div class="font-mono text-xs uppercase text-mk-paper/70 mt-2">Jours</div>
+                    </div>
+                    <div class="bg-mk-black border-2 border-mk-orange p-4 sm:p-6 brutal-border-white">
+                        <div id="cd-hours" class="font-condensed font-bold text-5xl sm:text-7xl text-mk-paper">00</div>
+                        <div class="font-mono text-xs uppercase text-mk-paper/70 mt-2">Heures</div>
+                    </div>
+                    <div class="bg-mk-black border-2 border-mk-orange p-4 sm:p-6 brutal-border-white">
+                        <div id="cd-minutes" class="font-condensed font-bold text-5xl sm:text-7xl text-mk-paper">00</div>
+                        <div class="font-mono text-xs uppercase text-mk-paper/70 mt-2">Minutes</div>
+                    </div>
+                    <div class="bg-mk-black border-2 border-mk-red p-4 sm:p-6 brutal-border-white">
+                        <div id="cd-seconds" class="font-condensed font-bold text-5xl sm:text-7xl text-mk-red">00</div>
+                        <div class="font-mono text-xs uppercase text-mk-paper/70 mt-2">Secondes</div>
+                    </div>
+                </div>
+
+                <!-- Panneau discret Config Admin (Pour tester en live) -->
+                <div class="mt-12 inline-block text-left bg-mk-black/90 border border-mk-paper/30 p-4 rounded-sm max-w-md w-full">
+                    <p class="font-mono text-xs text-mk-yellow uppercase font-bold mb-2">⚙ Config Admin (Démo rapide)</p>
+                    <p class="font-mono text-[11px] text-mk-paper/60 mb-3">Modifie la constante <code>DOOMSDAY_TARGET_DATE</code> dans le JS pour figer ta vraie date sur GitHub Pages.</p>
+                    <div class="flex gap-2">
+                        <input id="admin-date-input" type="datetime-local" class="flex-1 bg-[#1a1a1a] border border-mk-paper/30 px-2 py-1 text-xs font-mono text-mk-paper">
+                        <button onclick="updateDoomsdayFromUI()" class="bg-mk-orange text-mk-black font-condensed font-bold uppercase text-xs px-3 py-1 hover:bg-mk-yellow">Tester</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ARCHIVE DES SONS DÉJÀ SORTIS -->
+        <div class="max-w-7xl mx-auto py-16 sm:py-24 px-4 sm:px-6">
+            <div class="mb-12">
+                <span class="font-mono text-xs text-mk-orange uppercase tracking-widest">[DISCOGRAPHIE OFFICIELLE]</span>
+                <h3 class="font-display font-extrabold text-4xl sm:text-5xl uppercase mt-2">Archives déjà sorties</h3>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
+                <!-- Sortie 1 -->
+                <div class="bg-[#141414] border-2 border-mk-paper/30 hover:border-mk-orange p-5 transition-all group">
+                    <div class="aspect-square bg-mk-orange/20 border border-mk-paper/20 mb-4 flex items-center justify-center relative overflow-hidden">
+                        <span class="font-display font-extrabold text-5xl text-mk-orange/40 group-hover:scale-110 transition-transform">42KM</span>
+                        <span class="absolute top-2 right-2 bg-mk-black text-mk-paper font-mono text-[10px] px-2 py-0.5">2025</span>
+                    </div>
+                    <h4 class="font-display font-bold text-2xl text-mk-paper">42KM — Thatan</h4>
+                    <p class="font-mono text-xs text-mk-paper/60 mt-1">Single / Extrait disponible</p>
+                    <div class="mt-4 flex flex-wrap gap-2">
+                        <a href="http://soundcloud.com/gang-720570663/thatan-42km-extrait-de-la" target="_blank" class="bg-mk-orange text-mk-black font-condensed font-bold uppercase text-xs px-3 py-1.5 hover:bg-mk-yellow">SoundCloud ↗</a>
+                        <a href="#" class="border border-mk-paper/40 text-mk-paper font-condensed font-bold uppercase text-xs px-3 py-1.5 hover:bg-mk-paper hover:text-mk-black">Spotify</a>
+                    </div>
+                </div>
+
+                <!-- Sortie 2 (Template) -->
+                <div class="bg-[#141414] border-2 border-mk-paper/30 hover:border-mk-orange p-5 transition-all group">
+                    <div class="aspect-square bg-mk-paper/10 border border-mk-paper/20 mb-4 flex items-center justify-center relative overflow-hidden">
+                        <span class="font-display font-extrabold text-5xl text-mk-paper/30 group-hover:scale-110 transition-transform">002</span>
+                        <span class="absolute top-2 right-2 bg-mk-black text-mk-paper font-mono text-[10px] px-2 py-0.5">2025</span>
+                    </div>
+                    <h4 class="font-display font-bold text-2xl text-mk-paper">NOIR BÉTON</h4>
+                    <p class="font-mono text-xs text-mk-paper/60 mt-1">Single / Archive</p>
+                    <div class="mt-4 flex flex-wrap gap-2">
+                        <a href="#" class="bg-mk-orange text-mk-black font-condensed font-bold uppercase text-xs px-3 py-1.5 hover:bg-mk-yellow">SoundCloud ↗</a>
+                        <a href="#" class="border border-mk-paper/40 text-mk-paper font-condensed font-bold uppercase text-xs px-3 py-1.5 hover:bg-mk-paper hover:text-mk-black">Apple Music</a>
+                    </div>
+                </div>
+
+                <!-- Sortie 3 (Template) -->
+                <div class="bg-[#141414] border-2 border-mk-paper/30 hover:border-mk-orange p-5 transition-all group">
+                    <div class="aspect-square bg-mk-red/15 border border-mk-paper/20 mb-4 flex items-center justify-center relative overflow-hidden">
+                        <span class="font-display font-extrabold text-5xl text-mk-red/40 group-hover:scale-110 transition-transform">003</span>
+                        <span class="absolute top-2 right-2 bg-mk-black text-mk-paper font-mono text-[10px] px-2 py-0.5">2024</span>
+                    </div>
+                    <h4 class="font-display font-bold text-2xl text-mk-paper">SOUS-SOL V2</h4>
+                    <p class="font-mono text-xs text-mk-paper/60 mt-1">EP / Archive</p>
+                    <div class="mt-4 flex flex-wrap gap-2">
+                        <a href="#" class="bg-mk-orange text-mk-black font-condensed font-bold uppercase text-xs px-3 py-1.5 hover:bg-mk-yellow">SoundCloud ↗</a>
+                        <a href="#" class="border border-mk-paper/40 text-mk-paper font-condensed font-bold uppercase text-xs px-3 py-1.5 hover:bg-mk-paper hover:text-mk-black">Spotify</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- FOOTER -->
+    <footer class="bg-mk-black border-t-2 border-mk-orange py-8 px-4 text-center font-mono text-xs text-mk-paper/50">
+        MAKET © 2026 — Archive de maquettes brutes. Prêt pour déploiement GitHub Pages.
+    </footer>
+
+    <!-- ==========================================
+         JAVASCRIPT PRINCIPAL
+         ========================================== -->
+    <script>
+        /* =========================================================
+           1. CONFIGURATION FACILE POUR GITHUB PAGES
+           ========================================================= */
+        
+        // Date du prochain drop (Format ISO : 'AAAA-MM-JJTHH:MM:SS')
+        let DOOMSDAY_TARGET_DATE = '2027-01-15T20:00:00';
+        const DOOMSDAY_DROP_TITLE = '42KM (VERSION FINALE)';
+
+        // Base de données des EPs et Maquettes
+        // Pour ajouter tes vrais sons : mets tes fichiers dans un dossier assets/audio/
+        // et renseigne le champ `audioUrl: 'assets/audio/mon_son.wav'`
+        const EP_DATA = {
+            hiver: {
+                title: 'EP_HIVER',
+                tag: 'MOOD_MÉLANCOLIQUE',
+                color: '#FF6C00',
+                tracks: [
+                    { id: 'h1', title: 'Neige Sale (Maquette)', duration: '02:34', status: '[RAW_V1]', audioUrl: '', baseLikes: 14 },
+                    { id: 'h2', title: 'Minuit sur le périph', duration: '03:12', status: '[DEMO_V2]', audioUrl: '', baseLikes: 28 },
+                    { id: 'h3', title: 'Ciel Orange (Outro)', duration: '01:58', status: '[ALMOST_DONE]', audioUrl: '', baseLikes: 42 }
+                ]
+            },
+            ete: {
+                title: 'EP_ETE',
+                tag: 'MOOD_SOLAIRE / FESTIF',
+                color: '#FFD600',
+                tracks: [
+                    { id: 'e1', title: 'Soleil Brut', duration: '02:45', status: '[DEMO_V1]', audioUrl: '', baseLikes: 31 },
+                    { id: 'e2', title: 'Basse Terrasse', duration: '03:05', status: '[RAW_V2]', audioUrl: '', baseLikes: 19 },
+                    { id: 'e3', title: '4H du mat (Remix)', duration: '02:20', status: '[ALMOST_DONE]', audioUrl: '', baseLikes: 53 }
+                ]
+            },
+            rap: {
+                title: 'EP_RAP',
+                tag: 'MOOD_ÉNR / BRUT',
+                color: '#E63946',
+                tracks: [
+                    { id: 'r1', title: 'Tôle Froissée', duration: '02:11', status: '[RAW_V1]', audioUrl: '', baseLikes: 64 },
+                    { id: 'r2', title: 'Freestyle Cave 04', duration: '01:48', status: '[RAW_V1]', audioUrl: '', baseLikes: 37 },
+                    { id: 'r3', title: 'Impact (Prod Demo)', duration: '02:56', status: '[DEMO_V2]', audioUrl: '', baseLikes: 22 }
+                ]
+            }
+        };
+
+        /* =========================================================
+           2. NAVIGATION ENTRE LES 3 VUES
+           ========================================================= */
+        function switchView(viewName) {
+            document.querySelectorAll('.view-section').forEach(el => el.classList.remove('active'));
+            document.getElementById(`view-${viewName}`).classList.add('active');
+
+            document.querySelectorAll('.nav-link').forEach(btn => {
+                btn.classList.remove('text-mk-orange', 'border-b-2', 'border-mk-orange');
+                btn.classList.add('text-mk-paper');
+            });
+            const activeBtn = document.querySelector(`[data-nav="${viewName}"]`);
+            if (activeBtn) {
+                activeBtn.classList.add('text-mk-orange', 'border-b-2', 'border-mk-orange');
+                activeBtn.classList.remove('text-mk-paper');
+            }
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        /* =========================================================
+           3. SCÈNE 3D WEBGL HERO (THREE.JS)
+           ========================================================= */
+        let scene, camera, renderer, mesh, wireframeMode = true;
+        let mouseX = 0, mouseY = 0;
+
+        function initHeroWebGL() {
+            const container = document.getElementById('hero-webgl-container');
+            if (!container) return;
+
+            scene = new THREE.Scene();
+            camera = new THREE.PerspectiveCamera(60, container.clientWidth / container.clientHeight, 0.1, 1000);
+            camera.position.z = 4.2;
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            container.appendChild(renderer.domElement);
+
+            // Forme géométrique brutaliste/organique (TorusKnot)
+            const geometry = new THREE.TorusKnotGeometry(1.3, 0.42, 128, 16);
+            const material = new THREE.MeshStandardMaterial({
+                color: 0xFF6C00,
+                wireframe: true,
+                roughness: 0.25,
+                metalness: 0.6
+            });
+
+            mesh = new THREE.Mesh(geometry, material);
+            scene.add(mesh);
+
+            // Éclairage contrasté
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
+            scene.add(ambientLight);
+            const pointLight = new THREE.PointLight(0xFFD600, 2.2, 20);
+            pointLight.position.set(5, 5, 5);
+            scene.add(pointLight);
+            const redLight = new THREE.PointLight(0xE63946, 2.0, 20);
+            redLight.position.set(-5, -4, 3);
+            scene.add(redLight);
+
+            // Interactions souris
+            window.addEventListener('mousemove', (e) => {
+                mouseX = (e.clientX / window.innerWidth - 0.5) * 2;
+                mouseY = (e.clientY / window.innerHeight - 0.5) * 2;
+            });
+
+            window.addEventListener('resize', () => {
+                camera.aspect = container.clientWidth / container.clientHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(container.clientWidth, container.clientHeight);
+            });
+
+            animateWebGL();
+        }
+
+        function animateWebGL() {
+            requestAnimationFrame(animateWebGL);
+            if (!mesh) return;
+
+            const speed = wireframeMode ? 0.008 : 0.003;
+            mesh.rotation.x += speed + mouseY * 0.015;
+            mesh.rotation.y += speed + mouseX * 0.015;
+
+            // Légère pulsation en mode RAW
+            const scale = wireframeMode ? 1 + Math.sin(Date.now() * 0.004) * 0.05 : 1.05;
+            mesh.scale.set(scale, scale, scale);
+
+            renderer.render(scene, camera);
+        }
+
+        /* =========================================================
+           4. MODULE A/B "42KM - Thatan" (UNMIXED vs MIXED)
+           ========================================================= */
+        let audioCtx = null;
+        let isUnmixPlaying = false;
+        let unmixOsc = null;
+        let abAnimId = null;
+
+        function setABMode(mode) {
+            const btnUnmix = document.getElementById('btn-mode-unmix');
+            const btnMixed = document.getElementById('btn-mode-mixed');
+            const panelUnmix = document.getElementById('panel-unmix');
+            const panelMixed = document.getElementById('panel-mixed');
+            const label = document.getElementById('webgl-state-label');
+
+            if (mode === 'unmix') {
+                btnUnmix.className = 'px-5 py-2.5 font-condensed font-bold uppercase tracking-wider text-base bg-mk-orange text-mk-black transition-all';
+                btnMixed.className = 'px-5 py-2.5 font-condensed font-bold uppercase tracking-wider text-base text-mk-paper hover:text-mk-orange transition-all';
+                panelUnmix.classList.remove('hidden');
+                panelMixed.classList.add('hidden');
+
+                // La sculpture 3D passe en wireframe brut
+                wireframeMode = true;
+                if (mesh) {
+                    mesh.material.wireframe = true;
+                    mesh.material.color.setHex(0xFF6C00);
+                }
+                if (label) label.textContent = 'MODE 3D : RAW_WIREFRAME';
+            } else {
+                btnMixed.className = 'px-5 py-2.5 font-condensed font-bold uppercase tracking-wider text-base bg-mk-yellow text-mk-black transition-all';
+                btnUnmix.className = 'px-5 py-2.5 font-condensed font-bold uppercase tracking-wider text-base text-mk-paper hover:text-mk-orange transition-all';
+                panelMixed.classList.remove('hidden');
+                panelUnmix.classList.add('hidden');
+
+                // Arrêter l'audio unmix si en cours
+                if (isUnmixPlaying) toggleUnmixAudio();
+
+                // La sculpture 3D passe en solide lisse/brillant
+                wireframeMode = false;
+                if (mesh) {
+                    mesh.material.wireframe = false;
+                    mesh.material.color.setHex(0xFFD600);
+                }
+                if (label) label.textContent = 'MODE 3D : MIXED_SOLID';
+            }
+        }
+
+        function toggleUnmixAudio() {
+            const audioEl = document.getElementById('local-unmix-audio');
+            const icon = document.getElementById('unmix-play-icon');
+            const text = document.getElementById('unmix-play-text');
+
+            if (!isUnmixPlaying) {
+                isUnmixPlaying = true;
+                icon.textContent = '■';
+                text.textContent = 'Stop RAW';
+
+                // Si un vrai fichier .wav est renseigné, on le joue
+                if (audioEl.querySelector('source')) {
+                    audioEl.play();
+                } else {
+                    // Sinon simulation audio Web Audio API (son brut lo-fi)
+                    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                    if (audioCtx.state === 'suspended') audioCtx.resume();
+                    unmixOsc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    unmixOsc.type = 'sawtooth';
+                    unmixOsc.frequency.setValueAtTime(110, audioCtx.currentTime);
+                    gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+                    unmixOsc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    unmixOsc.start();
+                }
+                drawABWaveform();
+            } else {
+                isUnmixPlaying = false;
+                icon.textContent = '▶';
+                text.textContent = 'Écouter le RAW';
+                if (audioEl.querySelector('source')) audioEl.pause();
+                if (unmixOsc) {
+                    unmixOsc.stop();
+                    unmixOsc = null;
+                }
+                cancelAnimationFrame(abAnimId);
+            }
+        }
+
+        function drawABWaveform() {
+            const canvas = document.getElementById('ab-waveform');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            canvas.width = canvas.clientWidth;
+            canvas.height = canvas.clientHeight;
+
+            ctx.fillStyle = '#0D0D0D';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.strokeStyle = '#FF6C00';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            for (let x = 0; x < canvas.width; x += 6) {
+                const amp = isUnmixPlaying ? (Math.random() * 35 + 5) : 4;
+                const y = canvas.height / 2 + Math.sin(x * 0.05 + Date.now() * 0.01) * amp;
+                if (x === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+
+            if (isUnmixPlaying) {
+                abAnimId = requestAnimationFrame(drawABWaveform);
+            }
+        }
+
+        /* =========================================================
+           5. PAGES EP, VISUALISEUR VIZZ.FM, LIKES & COMMENTAIRES
+           ========================================================= */
+        let currentEPKey = 'hiver';
+        let currentTrack = null;
+        let epPlaying = false;
+        let vizzAnimId = null;
+
+        function openEP(epKey) {
+            currentEPKey = epKey;
+            const ep = EP_DATA[epKey];
+            switchView('ep');
+
+            document.getElementById('ep-header-title').textContent = ep.title;
+            document.getElementById('ep-header-title').style.color = ep.color;
+            document.getElementById('ep-mood-tag').textContent = ep.tag;
+
+            // Mettre à jour la liste des tracks
+            const list = document.getElementById('ep-tracklist');
+            list.innerHTML = '';
+            ep.tracks.forEach((track, index) => {
+                const item = document.createElement('button');
+                item.className = 'w-full text-left p-4 border-2 border-mk-paper/20 hover:border-mk-orange bg-[#141414] transition-all flex items-center justify-between gap-2';
+                item.onclick = () => selectTrack(track);
+                item.innerHTML = `
+                    <div>
+                        <div class="font-mono text-[10px] text-mk-orange">${track.status}</div>
+                        <div class="font-condensed font-bold text-lg uppercase text-mk-paper">${index + 1}. ${track.title}</div>
+                    </div>
+                    <span class="font-mono text-xs text-mk-paper/60">${track.duration}</span>
+                `;
+                list.appendChild(item);
+            });
+
+            // Sélectionner la première track par défaut
+            selectTrack(ep.tracks[0]);
+            startVizzLoop();
+        }
+
+        function selectTrack(track) {
+            currentTrack = track;
+            document.getElementById('current-track-title').textContent = track.title;
+            document.getElementById('current-track-status').textContent = track.status;
+            document.getElementById('ep-time-display').textContent = `00:00 / ${track.duration}`;
+            
+            updateLikeUI();
+            renderComments();
+        }
+
+        function toggleEPPlayback() {
+            epPlaying = !epPlaying;
+            document.getElementById('ep-play-btn').textContent = epPlaying ? '■' : '▶';
+        }
+
+        function startVizzLoop() {
+            const canvas = document.getElementById('vizz-canvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+
+            function render() {
+                canvas.width = canvas.clientWidth;
+                canvas.height = canvas.clientHeight;
+                const w = canvas.width;
+                const h = canvas.height;
+                const cx = w / 2;
+                const cy = h / 2;
+
+                ctx.fillStyle = '#0D0D0D';
+                ctx.fillRect(0, 0, w, h);
+
+                const epColor = EP_DATA[currentEPKey].color;
+                const bars = 64;
+                const radius = Math.min(w, h) * 0.22;
+
+                // Visualiseur radial façon vizz.fm
+                for (let i = 0; i < bars; i++) {
+                    const angle = (i / bars) * Math.PI * 2;
+                    const energy = epPlaying
+                        ? (Math.sin(i * 0.35 + Date.now() * 0.008) * 0.5 + 0.5) * 65 + Math.random() * 18
+                        : Math.sin(i * 0.2 + Date.now() * 0.002) * 8 + 10;
+
+                    const x1 = cx + Math.cos(angle) * radius;
+                    const y1 = cy + Math.sin(angle) * radius;
+                    const x2 = cx + Math.cos(angle) * (radius + energy);
+                    const y2 = cy + Math.sin(angle) * (radius + energy);
+
+                    ctx.strokeStyle = i % 3 === 0 ? '#F4F1EA' : epColor;
+                    ctx.lineWidth = epPlaying ? 4 : 2;
+                    ctx.beginPath();
+                    ctx.moveTo(x1, y1);
+                    ctx.lineTo(x2, y2);
+                    ctx.stroke();
+                }
+
+                // Cercle central brutaliste
+                ctx.beginPath();
+                ctx.arc(cx, cy, radius * 0.85, 0, Math.PI * 2);
+                ctx.strokeStyle = epColor;
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                vizzAnimId = requestAnimationFrame(render);
+            }
+            if (vizzAnimId) cancelAnimationFrame(vizzAnimId);
+            render();
+        }
+
+        // Likes avec localStorage
+        function getLikeKey() {
+            return `maket_like_${currentTrack.id}`;
+        }
+
+        function updateLikeUI() {
+            if (!currentTrack) return;
+            const liked = localStorage.getItem(getLikeKey()) === 'true';
+            document.getElementById('like-icon').textContent = liked ? '♥' : '♡';
+            document.getElementById('like-icon').style.color = liked ? '#FF6C00' : '#F4F1EA';
+            document.getElementById('like-count').textContent = currentTrack.baseLikes + (liked ? 1 : 0);
+        }
+
+        function toggleLikeCurrentTrack() {
+            if (!currentTrack) return;
+            const key = getLikeKey();
+            const isLiked = localStorage.getItem(key) === 'true';
+            localStorage.setItem(key, (!isLiked).toString());
+            updateLikeUI();
+        }
+
+        // Commentaires avec localStorage
+        function getCommentsKey() {
+            return `maket_comments_${currentTrack.id}`;
+        }
+
+        function renderComments() {
+            const list = document.getElementById('comments-list');
+            const stored = JSON.parse(localStorage.getItem(getCommentsKey()) || '[]');
+            
+            if (stored.length === 0) {
+                list.innerHTML = `<p class="font-mono text-xs text-mk-paper/40 italic">Aucun avis pour l'instant. Sois le premier à donner ton retour sur cette maquette.</p>`;
+                return;
+            }
+
+            list.innerHTML = stored.map(c => `
+                <div class="bg-mk-black border-l-2 border-mk-orange p-3">
+                    <div class="flex justify-between text-[11px] font-mono text-mk-orange mb-1">
+                        <span class="font-bold">${c.author}</span>
+                        <span class="text-mk-paper/40">${c.date}</span>
+                    </div>
+                    <p class="font-mono text-sm text-mk-paper/90">${c.text}</p>
+                </div>
+            `).join('');
+        }
+
+        function submitComment(e) {
+            e.preventDefault();
+            if (!currentTrack) return;
+            const authorInput = document.getElementById('comment-author');
+            const textInput = document.getElementById('comment-text');
+            const stored = JSON.parse(localStorage.getItem(getCommentsKey()) || '[]');
+
+            stored.unshift({
+                author: authorInput.value.trim(),
+                text: textInput.value.trim(),
+                date: new Date().toLocaleDateString('fr-FR')
+            });
+
+            localStorage.setItem(getCommentsKey(), JSON.stringify(stored));
+            authorInput.value = '';
+            textInput.value = '';
+            renderComments();
+        }
+
+        /* =========================================================
+           6. COMPTE À REBOURS "MODE DOOMSDAY"
+           ========================================================= */
+        function updateDoomsdayCountdown() {
+            const target = new Date(DOOMSDAY_TARGET_DATE).getTime();
+            const now = Date.now();
+            const diff = Math.max(0, target - now);
+
+            const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+            const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
+            const minutes = Math.floor((diff / (1000 * 60)) % 60);
+            const seconds = Math.floor((diff / 1000) % 60);
+
+            document.getElementById('cd-days').textContent = String(days).padStart(2, '0');
+            document.getElementById('cd-hours').textContent = String(hours).padStart(2, '0');
+            document.getElementById('cd-minutes').textContent = String(minutes).padStart(2, '0');
+            document.getElementById('cd-seconds').textContent = String(seconds).padStart(2, '0');
+        }
+
+        function updateDoomsdayFromUI() {
+            const val = document.getElementById('admin-date-input').value;
+            if (val) {
+                DOOMSDAY_TARGET_DATE = val;
+                updateDoomsdayCountdown();
+            }
+        }
+
+        /* =========================================================
+           INITIALISATION AU CHARGEMENT
+           ========================================================= */
+        window.onload = function () {
+            document.getElementById('doomsday-title').textContent = DOOMSDAY_DROP_TITLE;
+            initHeroWebGL();
+            drawABWaveform();
+            updateDoomsdayCountdown();
+            setInterval(updateDoomsdayCountdown, 1000);
+        };
+    </script>
+</body>
+</html>
