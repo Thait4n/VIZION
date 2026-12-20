@@ -154,6 +154,7 @@
             
             updateLikeUI();
             renderComments();
+            subscribeToCurrentTrack();
         }
 
         function selectFullscreenEPTrack() {
@@ -294,71 +295,281 @@
             render();
         }
 
-        // Likes avec localStorage
-        function getLikeKey() {
-            return `maket_like_${currentTrack.id}`;
+        let currentLiked = false;
+        let currentLikeCount = null;
+        let currentCommentsChannelCleanup = null;
+        let likeRequestInFlight = false;
+        const COMMENT_AUTHOR_STORAGE_KEY = 'maket_comment_author';
+
+        function setCommentStatus(message = '') {
+            const status = document.getElementById('comments-status');
+            if (!status) return;
+            status.textContent = message;
+            status.classList.toggle('hidden', !message);
         }
 
-        function updateLikeUI() {
+        function isSupabaseAvailable() {
+            return Boolean(window.MaketSupabase && window.MaketSupabase.isConfigured());
+        }
+
+        async function updateLikeUI() {
             if (!currentTrack) return;
-            const liked = localStorage.getItem(getLikeKey()) === 'true';
-            document.getElementById('like-icon').textContent = liked ? '♥' : '♡';
-            document.getElementById('like-icon').style.color = liked
-                ? getComputedStyle(document.getElementById('view-ep')).getPropertyValue('--ep-accent').trim()
-                : '#F4F1EA';
-            document.getElementById('like-count').textContent = currentTrack.baseLikes + (liked ? 1 : 0);
-        }
-
-        function toggleLikeCurrentTrack() {
-            if (!currentTrack) return;
-            const key = getLikeKey();
-            const isLiked = localStorage.getItem(key) === 'true';
-            localStorage.setItem(key, (!isLiked).toString());
-            updateLikeUI();
-        }
-
-        // Commentaires avec localStorage
-        function getCommentsKey() {
-            return `maket_comments_${currentTrack.id}`;
-        }
-
-        function renderComments() {
-            const list = document.getElementById('comments-list');
-            const stored = JSON.parse(localStorage.getItem(getCommentsKey()) || '[]');
-            
-            if (stored.length === 0) {
-                list.innerHTML = `<p class="font-mono text-xs text-mk-paper/40 italic">Aucun avis pour l'instant. Sois le premier à donner ton retour sur cette maquette.</p>`;
+            const icon = document.getElementById('like-icon');
+            const count = document.getElementById('like-count');
+            if (!isSupabaseAvailable()) {
+                icon.textContent = '♡';
+                icon.style.color = '#F4F1EA';
+                count.textContent = '—';
+                setCommentStatus('Likes et avis momentanément indisponibles.');
                 return;
             }
 
-            list.innerHTML = stored.map(c => `
-                <div class="bg-mk-black border-l-2 border-mk-orange p-3">
-                    <div class="flex justify-between text-[11px] font-mono text-mk-orange mb-1">
-                        <span class="font-bold">${c.author}</span>
-                        <span class="text-mk-paper/40">${c.date}</span>
-                    </div>
-                    <p class="font-mono text-sm text-mk-paper/90">${c.text}</p>
-                </div>
-            `).join('');
+            icon.textContent = '♡';
+            icon.style.color = '#F4F1EA';
+            count.textContent = '—';
+            try {
+                const [stats, liked] = await Promise.all([
+                    window.MaketSupabase.getStats(currentTrack.id),
+                    window.MaketSupabase.hasLiked(currentTrack.id)
+                ]);
+                if (!currentTrack) return;
+                currentLikeCount = Math.max(0, Number(stats.likes_count) || 0);
+                currentLiked = liked;
+                icon.textContent = liked ? '♥' : '♡';
+                icon.style.color = liked
+                    ? getComputedStyle(document.getElementById('view-ep')).getPropertyValue('--ep-accent').trim()
+                    : '#F4F1EA';
+                count.textContent = String(currentLikeCount);
+                setCommentStatus('');
+            } catch (error) {
+                console.error('Erreur de chargement des likes:', error);
+                setCommentStatus('Likes et avis momentanément indisponibles.');
+            }
         }
 
-        function submitComment(e) {
+        async function toggleLikeCurrentTrack() {
+            if (!currentTrack || likeRequestInFlight) return;
+            if (!isSupabaseAvailable()) {
+                setCommentStatus('Likes et avis momentanément indisponibles.');
+                return;
+            }
+            likeRequestInFlight = true;
+            const previousLiked = currentLiked;
+            const previousCount = currentLikeCount;
+            currentLiked = !previousLiked;
+            currentLikeCount = Math.max(0, (previousCount || 0) + (currentLiked ? 1 : -1));
+            const icon = document.getElementById('like-icon');
+            const count = document.getElementById('like-count');
+            icon.textContent = currentLiked ? '♥' : '♡';
+            icon.style.color = currentLiked
+                ? getComputedStyle(document.getElementById('view-ep')).getPropertyValue('--ep-accent').trim()
+                : '#F4F1EA';
+            count.textContent = String(currentLikeCount);
+
+            try {
+                const trackId = currentTrack.id;
+                const liked = await window.MaketSupabase.toggleLike(trackId);
+                if (currentTrack.id !== trackId) return;
+                currentLiked = liked;
+                await refreshTrackStats();
+            } catch (error) {
+                currentLiked = previousLiked;
+                currentLikeCount = previousCount;
+                icon.textContent = previousLiked ? '♥' : '♡';
+                icon.style.color = previousLiked
+                    ? getComputedStyle(document.getElementById('view-ep')).getPropertyValue('--ep-accent').trim()
+                    : '#F4F1EA';
+                count.textContent = previousCount === null ? '—' : String(previousCount);
+                console.error('Erreur lors du like:', error);
+                setCommentStatus('Impossible de mettre à jour le like.');
+            } finally {
+                likeRequestInFlight = false;
+            }
+        }
+
+        async function refreshTrackStats() {
+            if (!currentTrack || !isSupabaseAvailable()) return;
+            try {
+                const stats = await window.MaketSupabase.getStats(currentTrack.id);
+                if (!currentTrack) return;
+                currentLikeCount = Math.max(0, Number(stats.likes_count) || 0);
+                document.getElementById('like-count').textContent = String(currentLikeCount);
+            } catch (error) {
+                console.error('Erreur de rafraîchissement des compteurs:', error);
+            }
+        }
+
+        function seekToTimestamp(seconds) {
+            if (!epAudio || !Number.isFinite(epAudio.duration) || epAudio.duration <= 0) {
+                setCommentStatus('Le morceau doit être chargé avant de rejoindre ce timestamp.');
+                return;
+            }
+            epAudio.currentTime = Math.min(seconds, epAudio.duration);
+            connectEPVisualizerAudio(epAudio);
+            epAudio.play().catch(error => {
+                console.error('Lecture impossible depuis le timestamp:', error);
+                setCommentStatus('Impossible de lancer la lecture.');
+            });
+            updateEPTimeDisplay();
+        }
+
+        function appendTimestampText(parent, text) {
+            const timestampRegex = /\b(\d{1,2}):(\d{2})\b/g;
+            let cursor = 0;
+            let match;
+            while ((match = timestampRegex.exec(text)) !== null) {
+                if (match.index > cursor) {
+                    parent.appendChild(document.createTextNode(text.slice(cursor, match.index)));
+                }
+                const secondsValue = Number(match[1]) * 60 + Number(match[2]);
+                if (Number(match[2]) < 60) {
+                    const link = document.createElement('button');
+                    link.type = 'button';
+                    link.className = 'text-mk-orange underline decoration-mk-orange/50 underline-offset-2 hover:text-mk-yellow';
+                    link.textContent = match[0];
+                    link.addEventListener('click', () => seekToTimestamp(secondsValue));
+                    parent.appendChild(link);
+                } else {
+                    parent.appendChild(document.createTextNode(match[0]));
+                }
+                cursor = match.index + match[0].length;
+            }
+            if (cursor < text.length) parent.appendChild(document.createTextNode(text.slice(cursor)));
+        }
+
+        async function renderComments() {
+            const list = document.getElementById('comments-list');
+            list.replaceChildren();
+            if (!currentTrack) return;
+            if (!isSupabaseAvailable()) {
+                const unavailable = document.createElement('p');
+                unavailable.className = 'font-mono text-xs text-mk-paper/40 italic';
+                unavailable.textContent = 'Likes et avis momentanément indisponibles.';
+                list.appendChild(unavailable);
+                setCommentStatus('Likes et avis momentanément indisponibles.');
+                return;
+            }
+
+            const loading = document.createElement('p');
+            loading.className = 'font-mono text-xs text-mk-paper/40 italic';
+            loading.textContent = 'Chargement des avis...';
+            list.appendChild(loading);
+            try {
+                const trackId = currentTrack.id;
+                const comments = await window.MaketSupabase.getComments(trackId);
+                if (!currentTrack || currentTrack.id !== trackId) return;
+                list.replaceChildren();
+                if (comments.length === 0) {
+                    const empty = document.createElement('p');
+                    empty.className = 'font-mono text-xs text-mk-paper/40 italic';
+                    empty.textContent = "Aucun avis pour l'instant. Sois le premier à donner ton retour sur cette maquette.";
+                    list.appendChild(empty);
+                    setCommentStatus('');
+                    return;
+                }
+
+                comments.forEach(comment => {
+                    const card = document.createElement('div');
+                    card.className = 'bg-mk-black border-l-2 border-mk-orange p-3';
+                    const header = document.createElement('div');
+                    header.className = 'flex justify-between text-[11px] font-mono text-mk-orange mb-1';
+                    const pseudo = document.createElement('span');
+                    pseudo.className = 'font-bold';
+                    pseudo.textContent = comment.pseudo;
+                    const date = document.createElement('span');
+                    date.className = 'text-mk-paper/40';
+                    date.textContent = comment.created_at
+                        ? new Date(comment.created_at).toLocaleDateString('fr-FR')
+                        : '';
+                    header.append(pseudo, date);
+                    const content = document.createElement('p');
+                    content.className = 'font-mono text-sm text-mk-paper/90';
+                    appendTimestampText(content, comment.content);
+                    card.append(header, content);
+                    list.appendChild(card);
+                });
+                setCommentStatus('');
+            } catch (error) {
+                console.error('Erreur de chargement des commentaires:', error);
+                list.replaceChildren();
+                setCommentStatus('Likes et avis momentanément indisponibles.');
+            }
+        }
+
+        async function submitComment(e) {
             e.preventDefault();
             if (!currentTrack) return;
+            if (!isSupabaseAvailable()) {
+                setCommentStatus('Likes et avis momentanément indisponibles.');
+                return;
+            }
+
             const authorInput = document.getElementById('comment-author');
             const textInput = document.getElementById('comment-text');
-            const stored = JSON.parse(localStorage.getItem(getCommentsKey()) || '[]');
+            const pseudo = authorInput.value.trim();
+            const content = textInput.value.trim();
+            if (pseudo.length < 2 || pseudo.length > 24) {
+                setCommentStatus('Le pseudo doit contenir entre 2 et 24 caractères.');
+                return;
+            }
+            if (content.length < 1 || content.length > 500) {
+                setCommentStatus('Le message doit contenir entre 1 et 500 caractères.');
+                return;
+            }
 
-            stored.unshift({
-                author: authorInput.value.trim(),
-                text: textInput.value.trim(),
-                date: new Date().toLocaleDateString('fr-FR')
+            try {
+                const trackId = currentTrack.id;
+                await window.MaketSupabase.addComment(trackId, pseudo, content);
+                localStorage.setItem(COMMENT_AUTHOR_STORAGE_KEY, pseudo);
+                authorInput.value = pseudo;
+                textInput.value = '';
+                setCommentStatus('');
+                await renderComments();
+                await refreshTrackStats();
+            } catch (error) {
+                const message = String(error.message || '');
+                const hint = String(error.hint || '');
+                if (message.includes('comment_rejected') || hint.includes('modération')) {
+                    setCommentStatus('Message refusé par la modération.');
+                } else if (message.includes('rate_limited') || hint.includes('Doucement')) {
+                    setCommentStatus('Doucement, attends un peu avant de reposter.');
+                } else {
+                    console.error('Erreur lors de l’envoi du commentaire:', error);
+                    setCommentStatus('Impossible d’envoyer le commentaire pour le moment.');
+                }
+            }
+        }
+
+        function initializeCommentAuthor() {
+            const authorInput = document.getElementById('comment-author');
+            if (!authorInput) return;
+            const savedAuthor = localStorage.getItem(COMMENT_AUTHOR_STORAGE_KEY);
+            if (savedAuthor) authorInput.value = savedAuthor;
+        }
+
+        function subscribeToCurrentTrack() {
+            if (currentCommentsChannelCleanup) {
+                currentCommentsChannelCleanup();
+                currentCommentsChannelCleanup = null;
+            }
+            if (!currentTrack || !isSupabaseAvailable()) return;
+            currentCommentsChannelCleanup = window.MaketSupabase.subscribe(currentTrack.id, async event => {
+                if (!currentTrack) return;
+                if (event.type === 'comments') await renderComments();
+                await refreshTrackStats();
+                if (event.type === 'likes') {
+                    try {
+                        currentLiked = await window.MaketSupabase.hasLiked(currentTrack.id);
+                        const icon = document.getElementById('like-icon');
+                        icon.textContent = currentLiked ? '♥' : '♡';
+                        icon.style.color = currentLiked
+                            ? getComputedStyle(document.getElementById('view-ep')).getPropertyValue('--ep-accent').trim()
+                            : '#F4F1EA';
+                    } catch (error) {
+                        console.error('Erreur de synchronisation du like:', error);
+                    }
+                }
             });
-
-            localStorage.setItem(getCommentsKey(), JSON.stringify(stored));
-            authorInput.value = '';
-            textInput.value = '';
-            renderComments();
         }
 
 

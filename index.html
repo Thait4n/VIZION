@@ -42,6 +42,9 @@
     </script>
 
     <link rel="stylesheet" href="assets/css/style.css">
+    <script src="assets/js/runtime-config.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="assets/js/supabase-api.js"></script>
 </head>
 <body class="bg-mk-black text-mk-paper font-mono antialiased overflow-x-hidden selection:bg-mk-orange selection:text-mk-black">
 
@@ -394,6 +397,7 @@
                             Envoyer
                         </button>
                     </form>
+                    <p id="comments-status" class="hidden mb-4 border border-mk-orange/50 bg-mk-orange/10 px-3 py-2 font-mono text-xs text-mk-orange" role="status" aria-live="polite"></p>
 
                     <div id="comments-list" class="space-y-3 max-h-60 overflow-y-auto pr-2">
                         <!-- Injecté dynamiquement en JS -->
