@@ -35,6 +35,15 @@
                 // Arrêter l'audio unmix si en cours
                 if (isUnmixPlaying) toggleUnmixAudio();
 
+                const soundcloudPlayer = document.getElementById('soundcloud-player');
+                if (soundcloudPlayer && !soundcloudPlayer.hasAttribute('src')) {
+                    requestAnimationFrame(() => {
+                        if (!panelMixed.classList.contains('hidden')) {
+                            soundcloudPlayer.src = soundcloudPlayer.dataset.src;
+                        }
+                    });
+                }
+
                 // La sculpture 3D passe en solide lisse/brillant
                 wireframeMode = false;
                 if (mesh) {
@@ -57,7 +66,15 @@
 
                 // Si un vrai fichier .wav est renseigné, on le joue
                 if (audioEl.querySelector('source')) {
-                    audioEl.play();
+                    audioEl.play().catch(error => {
+                        if (error.name === 'AbortError' && !isUnmixPlaying) return;
+                        console.error('Impossible de lire le fichier audio de l’extrait brut.', error);
+                        isUnmixPlaying = false;
+                        icon.textContent = '▶';
+                        text.textContent = 'Écouter le RAW';
+                        cancelAnimationFrame(abAnimId);
+                        drawABWaveform();
+                    });
                 } else {
                     // Sinon simulation audio Web Audio API (son brut lo-fi)
                     if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();

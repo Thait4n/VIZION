@@ -3,6 +3,10 @@
            ========================================================= */
         let scene, camera, renderer, mesh, wireframeMode = true;
         let mouseX = 0, mouseY = 0;
+        let heroWebGLActive = true;
+        let heroWebGLFrameId = null;
+        let heroWebGLClock = null;
+        let heroWebGLElapsed = 0;
 
         function initHeroWebGL() {
             const container = document.getElementById('hero-webgl-container');
@@ -16,6 +20,7 @@
             renderer.setSize(container.clientWidth, container.clientHeight);
             renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
             container.appendChild(renderer.domElement);
+            heroWebGLClock = new THREE.Clock();
 
             // Forme géométrique brutaliste/organique (TorusKnot)
             const geometry = new THREE.TorusKnotGeometry(1.3, 0.42, 128, 16);
@@ -45,28 +50,49 @@
                 mouseY = (e.clientY / window.innerHeight - 0.5) * 2;
             });
 
-            window.addEventListener('resize', () => {
-                camera.aspect = container.clientWidth / container.clientHeight;
-                camera.updateProjectionMatrix();
-                renderer.setSize(container.clientWidth, container.clientHeight);
+            window.addEventListener('resize', resizeHeroWebGL);
+
+            document.addEventListener('visibilitychange', () => {
+                if (!document.hidden && heroWebGLActive && !heroWebGLFrameId) {
+                    animateWebGL();
+                }
             });
 
             animateWebGL();
         }
 
-        function animateWebGL() {
-            requestAnimationFrame(animateWebGL);
-            if (!mesh) return;
+        function setHeroWebGLActive(active) {
+            heroWebGLActive = active;
+            if (active) resizeHeroWebGL();
+            if (active && !document.hidden && renderer && !heroWebGLFrameId) {
+                animateWebGL();
+            }
+        }
 
-            const speed = wireframeMode ? 0.008 : 0.003;
-            mesh.rotation.x += speed + mouseY * 0.015;
-            mesh.rotation.y += speed + mouseX * 0.015;
+        function resizeHeroWebGL() {
+            const container = document.getElementById('hero-webgl-container');
+            if (!container || !container.clientWidth || !container.clientHeight || !camera || !renderer) return;
+
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(container.clientWidth, container.clientHeight);
+        }
+
+        function animateWebGL() {
+            heroWebGLFrameId = null;
+            if (!mesh || !renderer || !heroWebGLActive || document.hidden) return;
+
+            heroWebGLElapsed += Math.min(heroWebGLClock.getDelta(), 0.05);
+            const speed = wireframeMode ? 0.48 : 0.18;
+            mesh.rotation.x = heroWebGLElapsed * speed + mouseY * 0.15;
+            mesh.rotation.y = heroWebGLElapsed * speed + mouseX * 0.15;
 
             // Légère pulsation en mode RAW
             const scale = wireframeMode ? 1 + Math.sin(Date.now() * 0.004) * 0.05 : 1.05;
             mesh.scale.set(scale, scale, scale);
 
             renderer.render(scene, camera);
+            heroWebGLFrameId = requestAnimationFrame(animateWebGL);
         }
 
 

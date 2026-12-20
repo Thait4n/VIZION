@@ -5,6 +5,41 @@
         let currentTrack = null;
         let epPlaying = false;
         let vizzAnimId = null;
+        let epAudio = null;
+
+        function initializeEPPlayer() {
+            epAudio = document.getElementById('ep-audio');
+            epAudio.addEventListener('play', () => {
+                epPlaying = true;
+                updateEPPlayButton();
+            });
+            epAudio.addEventListener('pause', () => {
+                epPlaying = false;
+                updateEPPlayButton();
+            });
+            epAudio.addEventListener('ended', () => {
+                epPlaying = false;
+                updateEPPlayButton();
+            });
+            epAudio.addEventListener('loadedmetadata', updateEPTimeDisplay);
+            epAudio.addEventListener('timeupdate', updateEPTimeDisplay);
+            updateEPCoverImages();
+        }
+
+        function updateEPCoverImages() {
+            document.querySelectorAll('[data-ep-cover]').forEach(image => {
+                const epKey = image.dataset.epCover;
+                const coverUrl = EP_DATA[epKey].coverUrl;
+                if (!coverUrl) return;
+
+                image.addEventListener('error', () => {
+                    console.error(`Pochette introuvable pour ${epKey} : ${coverUrl}`);
+                    image.classList.add('hidden');
+                }, { once: true });
+                image.src = coverUrl;
+                image.classList.remove('hidden');
+            });
+        }
 
         function openEP(epKey) {
             currentEPKey = epKey;
@@ -39,17 +74,68 @@
 
         function selectTrack(track) {
             currentTrack = track;
+            epPlaying = false;
+            updateEPPlayButton();
+            if (epAudio) {
+                epAudio.pause();
+                if (epAudio.src) epAudio.currentTime = 0;
+                if (track.audioUrl) {
+                    epAudio.src = track.audioUrl;
+                } else {
+                    epAudio.removeAttribute('src');
+                }
+                epAudio.load();
+            }
             document.getElementById('current-track-title').textContent = track.title;
             document.getElementById('current-track-status').textContent = track.status;
-            document.getElementById('ep-time-display').textContent = `00:00 / ${track.duration}`;
+            updateEPTimeDisplay();
             
             updateLikeUI();
             renderComments();
         }
 
         function toggleEPPlayback() {
+            if (!currentTrack) return;
+            if (currentTrack.audioUrl) {
+                if (!epAudio) {
+                    console.error('Le lecteur audio EP n’a pas été initialisé.');
+                    return;
+                }
+                if (epAudio.paused) {
+                    epAudio.play().catch(error => {
+                        console.error(`Impossible de lire le fichier audio : ${currentTrack.audioUrl}`, error);
+                        epPlaying = false;
+                        updateEPPlayButton();
+                    });
+                } else {
+                    epAudio.pause();
+                }
+                return;
+            }
+
             epPlaying = !epPlaying;
-            document.getElementById('ep-play-btn').textContent = epPlaying ? '■' : '▶';
+            updateEPPlayButton();
+        }
+
+        function updateEPPlayButton() {
+            const button = document.getElementById('ep-play-btn');
+            if (button) button.textContent = epPlaying ? '■' : '▶';
+        }
+
+        function updateEPTimeDisplay() {
+            if (!currentTrack) return;
+            const currentTime = epAudio ? formatPlaybackTime(epAudio.currentTime) : '00:00';
+            const duration = epAudio && Number.isFinite(epAudio.duration) && epAudio.duration > 0
+                ? formatPlaybackTime(epAudio.duration)
+                : currentTrack.duration;
+            document.getElementById('ep-time-display').textContent = `${currentTime} / ${duration}`;
+        }
+
+        function formatPlaybackTime(seconds) {
+            if (!Number.isFinite(seconds) || seconds < 0) return '00:00';
+            const minutes = Math.floor(seconds / 60);
+            const remainder = Math.floor(seconds % 60);
+            return `${String(minutes).padStart(2, '0')}:${String(remainder).padStart(2, '0')}`;
         }
 
         function startVizzLoop() {

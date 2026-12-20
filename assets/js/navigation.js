@@ -14,6 +14,7 @@
                 activeBtn.classList.add('text-mk-orange', 'border-b-2', 'border-mk-orange');
                 activeBtn.classList.remove('text-mk-paper');
             }
+            setHeroWebGLActive(viewName === 'home');
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
 
