@@ -26,6 +26,7 @@ const epVisualizerReducedMotion = window.matchMedia('(prefers-reduced-motion: re
 const EP_SPHERE_VERTEX_SHADER = `
     uniform float uTime;
     uniform float uEnergy;
+    uniform float uPulse;
     uniform float uHigh;
     uniform float uBaseAmp;
     uniform float uMaxAmp;
@@ -91,8 +92,8 @@ const EP_SPHERE_VERTEX_SHADER = `
         float time = uTime * uNoiseSpeed;
         float noise = snoise(direction * uNoiseFreq + vec3(time, time * 0.7, -time * 0.5));
         float breath = 0.025 * sin(uTime * 0.12);
-        float amplitude = min(0.15, uBaseAmp + uEnergy * uMaxAmp + breath);
-        float displacement = noise * amplitude;
+        float amplitude = min(0.12, uBaseAmp + uEnergy * uMaxAmp + breath);
+        float displacement = noise * amplitude + uPulse * 0.03;
         vec3 displaced = position + normal * displacement;
         vPeak = clamp(0.5 + noise * (0.25 + uHigh * 0.2), 0.0, 1.0);
         gl_Position = projectionMatrix * modelViewMatrix * vec4(displaced, 1.0);
@@ -158,6 +159,7 @@ function initializeEPVisualizer() {
             uniforms: {
                 uTime: { value: 0 },
                 uEnergy: { value: 0 },
+                uPulse: { value: 0 },
                 uHigh: { value: 0 },
                 uBaseAmp: { value: epVisualizerPreset.baseAmp },
                 uMaxAmp: { value: epVisualizerPreset.maxAmp },
@@ -264,12 +266,14 @@ function renderEPVisualizer() {
     uniforms.uTime.value = elapsed * motionScale;
     updateEPVisualizerAudioBands(deltaTime);
     uniforms.uEnergy.value = Math.min(1, epVisualizerBands.bass * 0.55 + epVisualizerBands.mid * 0.3 + epVisualizerBands.high * 0.15);
+    uniforms.uPulse.value = epVisualizerBands.pulse;
     uniforms.uHigh.value = epVisualizerBands.high;
     const rotationEase = 1 - Math.exp(-3 * deltaTime);
     epVisualizerSphere.rotation.x += (epVisualizerMouseY * 0.045 * motionScale - epVisualizerSphere.rotation.x) * rotationEase;
     epVisualizerSphere.rotation.y += (epVisualizerPreset.rotation * motionScale * deltaTime
         + epVisualizerMouseX * 0.055 * motionScale - epVisualizerSphere.rotation.y) * rotationEase;
-    const scale = 1 + epVisualizerBands.pulse * epVisualizerPreset.pulseScale * motionScale;
+    const scale = 1 + uniforms.uEnergy.value * 0.025
+        + epVisualizerBands.pulse * epVisualizerPreset.pulseScale * motionScale;
     epVisualizerSphere.scale.setScalar(scale);
     epVisualizerDust.rotation.y = elapsed * 0.006 * motionScale;
     epVisualizerComposer.render();

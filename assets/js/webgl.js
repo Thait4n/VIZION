@@ -25,8 +25,7 @@
             container.appendChild(renderer.domElement);
             heroWebGLClock = new THREE.Clock();
 
-            // Forme géométrique brutaliste/organique (TorusKnot)
-            const geometry = new THREE.IcosahedronGeometry(1.3, 3);
+            const geometry = new THREE.TorusKnotGeometry(1.3, 0.42, 128, 16);
             const material = new THREE.MeshStandardMaterial({
                 color: 0xFF6C00,
                 wireframe: true,
@@ -35,6 +34,7 @@
             });
 
             mesh = new THREE.Mesh(geometry, material);
+            mesh.position.set(0.35, 0, 0);
             scene.add(mesh);
 
             // Éclairage contrasté
@@ -106,13 +106,13 @@
             const audioValues = heroAudioElement
                 ? VizionAudioEngine.update(heroAudioElement, deltaTime)
                 : { bass: 0, mid: 0, high: 0, pulse: 0, raw: { bass: 0, mid: 0, high: 0 } };
-            const speed = (wireframeMode ? 0.06 : 0.035) * motionScale;
+            const speed = (wireframeMode ? 0.12 : 0.075) * motionScale;
             mesh.rotation.x = heroWebGLElapsed * speed + mouseY * 0.08 * motionScale;
             mesh.rotation.y = heroWebGLElapsed * speed + mouseX * 0.08 * motionScale;
 
             const energy = audioValues.bass * 0.55 + audioValues.mid * 0.3 + audioValues.high * 0.15;
-            const scale = (wireframeMode ? 1 : 1.02)
-                + Math.min(0.06, energy * 0.05 + audioValues.pulse * 0.03 * motionScale);
+            const scale = 1.55 + (wireframeMode ? 0 : 0.02)
+                + Math.min(0.12, energy * 0.08 + audioValues.pulse * 0.04 * motionScale);
             mesh.scale.set(scale, scale, scale);
 
             renderer.render(scene, camera);

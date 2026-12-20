@@ -13,7 +13,6 @@
         let commentTimestampSeconds = 0;
         let commentTimestampEnabled = true;
         let commentTimestampPinned = false;
-        let waveformDragging = false;
         let activeWaveformCommentId = null;
         let activeWaveformCommentTimer = null;
         const EP_VOLUME_STORAGE_KEY = 'vizion_ep_volume';
@@ -42,7 +41,10 @@
             });
             seekControl.addEventListener('input', () => {
                 isSeeking = true;
-                updateEPTimeDisplay();
+                if (currentTrackPeaks && epAudio && Number.isFinite(epAudio.duration) && epAudio.duration > 0) {
+                    epAudio.currentTime = (Number(seekControl.value) / 1000) * epAudio.duration;
+                }
+                handleEPTimeUpdate();
             });
             seekControl.addEventListener('change', seekEPToControlValue);
             seekControl.addEventListener('pointerup', () => {
@@ -256,6 +258,7 @@
                 ? formatPlaybackTime(durationSeconds)
                 : currentTrack.duration;
             document.getElementById('ep-time-display').textContent = `${currentTime} / ${duration}`;
+            seek.setAttribute('aria-valuetext', `${currentTime} / ${duration}`);
             if (!isSeeking) {
                 seek.value = hasDuration
                     ? String(Math.round((epAudio.currentTime / durationSeconds) * 1000))
@@ -304,37 +307,9 @@
             const canvas = document.getElementById('ep-waveform');
             const container = document.getElementById('ep-waveform-container');
             if (!canvas || !container) return;
-
-            canvas.addEventListener('pointerdown', event => {
-                if (!currentTrackPeaks) return;
-                waveformDragging = true;
-                canvas.setPointerCapture(event.pointerId);
-                seekEPFromWaveform(event);
-            });
-            canvas.addEventListener('pointermove', event => {
-                updateEPWaveformTooltip(event);
-                if (waveformDragging) seekEPFromWaveform(event);
-            });
-            canvas.addEventListener('pointerup', () => {
-                waveformDragging = false;
-            });
-            canvas.addEventListener('pointercancel', () => {
-                waveformDragging = false;
-            });
-            canvas.addEventListener('pointerleave', () => {
-                if (!waveformDragging) document.getElementById('ep-waveform-tooltip').classList.add('hidden');
-            });
-            canvas.addEventListener('keydown', event => {
-                const duration = getEPDuration();
-                if (!duration || !epAudio) return;
-                const step = event.shiftKey ? 10 : 1;
-                if (event.key === 'ArrowLeft') epAudio.currentTime = Math.max(0, epAudio.currentTime - step);
-                else if (event.key === 'ArrowRight') epAudio.currentTime = Math.min(duration, epAudio.currentTime + step);
-                else if (event.key === 'Home') epAudio.currentTime = 0;
-                else if (event.key === 'End') epAudio.currentTime = duration;
-                else return;
-                event.preventDefault();
-                handleEPTimeUpdate();
+            container.addEventListener('pointermove', updateEPWaveformTooltip);
+            container.addEventListener('pointerleave', () => {
+                document.getElementById('ep-waveform-tooltip').classList.add('hidden');
             });
             window.addEventListener('resize', () => {
                 drawEPWaveform();
@@ -353,6 +328,8 @@
             const seek = document.getElementById('ep-seek');
             currentTrackPeaks = null;
             canvas.classList.add('hidden');
+            seek.classList.remove('absolute', 'inset-0', 'z-20', 'h-full', 'opacity-0');
+            seek.classList.add('w-full');
             seek.classList.remove('hidden');
             drawEPWaveform();
             renderWaveformMarkers(currentTrackComments);
@@ -372,7 +349,8 @@
                 }
                 currentTrackPeaks = peaks;
                 canvas.classList.remove('hidden');
-                seek.classList.add('hidden');
+                seek.classList.remove('w-full');
+                seek.classList.add('absolute', 'inset-0', 'z-20', 'h-full', 'opacity-0', 'cursor-pointer');
                 canvas.setAttribute('aria-valuemax', String(Math.floor(getEPDuration())));
                 drawEPWaveform();
                 renderWaveformMarkers(currentTrackComments);
@@ -414,17 +392,6 @@
             const playheadX = progress * width;
             context.fillStyle = '#F4F1EA';
             context.fillRect(Math.max(0, playheadX - 1), 0, 2, height);
-            canvas.setAttribute('aria-valuenow', String(Math.floor(epAudio?.currentTime || 0)));
-            canvas.setAttribute('aria-valuetext', `${formatTimecode(epAudio?.currentTime || 0)} / ${formatTimecode(duration)}`);
-        }
-
-        function seekEPFromWaveform(event) {
-            const duration = getEPDuration();
-            if (!duration || !epAudio) return;
-            const bounds = event.currentTarget.getBoundingClientRect();
-            const ratio = Math.max(0, Math.min(1, (event.clientX - bounds.left) / bounds.width));
-            epAudio.currentTime = ratio * duration;
-            handleEPTimeUpdate();
         }
 
         function updateEPWaveformTooltip(event) {

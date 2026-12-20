@@ -372,9 +372,9 @@
                       </div>
                       <div class="flex items-center gap-3">
                           <div id="ep-waveform-container" class="relative h-10 min-w-0 flex-1">
-                              <canvas id="ep-waveform" class="hidden h-full w-full cursor-pointer" role="slider" tabindex="0" aria-label="Avancement du morceau" aria-valuemin="0"></canvas>
+                              <canvas id="ep-waveform" class="pointer-events-none hidden h-full w-full" aria-hidden="true"></canvas>
                               <input id="ep-seek" type="range" min="0" max="1000" value="0" aria-label="Avancement du morceau" class="w-full">
-                              <div id="ep-waveform-markers" class="pointer-events-none absolute inset-0"></div>
+                              <div id="ep-waveform-markers" class="pointer-events-none absolute inset-0 z-30"></div>
                               <div id="ep-waveform-tooltip" class="pointer-events-none absolute bottom-full z-30 hidden max-w-[min(20rem,80vw)] border border-mk-orange bg-mk-black p-2 font-mono text-[10px] text-mk-paper"></div>
                           </div>
                           <label class="flex items-center gap-2 font-mono text-[10px] text-mk-paper/70" for="ep-volume">

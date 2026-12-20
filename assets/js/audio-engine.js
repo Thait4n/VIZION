@@ -1,13 +1,13 @@
 (function () {
     const config = {
         fftSize: 2048,
-        analyserSmoothing: 0.82,
+        analyserSmoothing: 0.72,
         bands: { bass: [30, 150], mid: [150, 2000], high: [2000, 8000] },
         attack: 14,
         release: 3.5,
         softness: 0.7,
         pulseCooldownMs: 180,
-        pulseDecay: 6
+        pulseDecay: 4.5
     };
     const presets = {
         hiver: { detail: 3, baseAmp: 0.04, maxAmp: 0.11, noiseFreq: 1.3, noiseSpeed: 0.08, rotation: 0.04, pulseScale: 0.02 },
@@ -47,7 +47,7 @@
             raw: { bass: 0, mid: 0, high: 0 },
             values: { bass: 0, mid: 0, high: 0, pulse: 0 },
             references: { bass: 0.025, mid: 0.025, high: 0.025 },
-            slowBass: 0,
+            slowRawBass: 0,
             lastPulseAt: -Infinity
         };
         records.set(audioElement, record);
@@ -124,7 +124,7 @@
         record.raw = { bass: 0, mid: 0, high: 0 };
         record.values = { bass: 0, mid: 0, high: 0, pulse: 0 };
         record.references = { bass: 0.025, mid: 0.025, high: 0.025 };
-        record.slowBass = 0;
+        record.slowRawBass = 0;
         record.lastPulseAt = -Infinity;
     }
 
@@ -152,8 +152,7 @@
         const normalized = {};
         for (const band of ['bass', 'mid', 'high']) {
             record.references[band] = Math.max(
-                record.raw[band],
-                record.references[band] * Math.exp(-0.15 * dt),
+                follow(record.references[band], record.raw[band], dt, 1.2, 0.12),
                 0.025
             );
             normalized[band] = Math.pow(clamp(record.raw[band] / record.references[band], 0, 1), config.softness);
@@ -166,12 +165,13 @@
             );
         }
 
-        record.slowBass = follow(record.slowBass, normalized.bass, dt, 2, 2);
+        record.slowRawBass = follow(record.slowRawBass, record.raw.bass, dt, 1.8, 1.8);
         record.values.pulse *= Math.exp(-config.pulseDecay * dt);
         const now = performance.now();
-        if (normalized.bass > record.slowBass + 0.24
+        const bassRise = record.raw.bass - record.slowRawBass;
+        if (record.slowRawBass > 0.04 && bassRise > Math.max(0.05, record.references.bass * 0.12)
             && now - record.lastPulseAt >= config.pulseCooldownMs) {
-            record.values.pulse = 1;
+            record.values.pulse = clamp(bassRise * 4, 0.35, 1);
             record.lastPulseAt = now;
         }
 
