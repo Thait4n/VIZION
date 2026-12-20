@@ -4,9 +4,12 @@
         let scene, camera, renderer, mesh, wireframeMode = true;
         let mouseX = 0, mouseY = 0;
         let heroWebGLActive = true;
+        let heroWebGLInViewport = true;
         let heroWebGLFrameId = null;
         let heroWebGLClock = null;
         let heroWebGLElapsed = 0;
+        let heroAudioElement = null;
+        const heroReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
         function initHeroWebGL() {
             const container = document.getElementById('hero-webgl-container');
@@ -23,7 +26,7 @@
             heroWebGLClock = new THREE.Clock();
 
             // Forme géométrique brutaliste/organique (TorusKnot)
-            const geometry = new THREE.TorusKnotGeometry(1.3, 0.42, 128, 16);
+            const geometry = new THREE.IcosahedronGeometry(1.3, 3);
             const material = new THREE.MeshStandardMaterial({
                 color: 0xFF6C00,
                 wireframe: true,
@@ -53,10 +56,20 @@
             window.addEventListener('resize', resizeHeroWebGL);
 
             document.addEventListener('visibilitychange', () => {
-                if (!document.hidden && heroWebGLActive && !heroWebGLFrameId) {
+                if (!document.hidden && heroWebGLActive && heroWebGLInViewport && !heroWebGLFrameId) {
                     animateWebGL();
                 }
             });
+            heroAudioElement = document.getElementById('local-unmix-audio');
+            if ('IntersectionObserver' in window) {
+                const observer = new IntersectionObserver(entries => {
+                    heroWebGLInViewport = entries[0].isIntersecting;
+                    if (heroWebGLInViewport && heroWebGLActive && !document.hidden && !heroWebGLFrameId) {
+                        animateWebGL();
+                    }
+                }, { threshold: 0.05 });
+                observer.observe(container);
+            }
 
             animateWebGL();
         }
@@ -64,7 +77,11 @@
         function setHeroWebGLActive(active) {
             heroWebGLActive = active;
             if (active) resizeHeroWebGL();
-            if (active && !document.hidden && renderer && !heroWebGLFrameId) {
+            if (!active && heroWebGLFrameId) {
+                cancelAnimationFrame(heroWebGLFrameId);
+                heroWebGLFrameId = null;
+            }
+            if (active && heroWebGLInViewport && !document.hidden && renderer && !heroWebGLFrameId) {
                 animateWebGL();
             }
         }
@@ -75,23 +92,31 @@
 
             camera.aspect = container.clientWidth / container.clientHeight;
             camera.updateProjectionMatrix();
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
             renderer.setSize(container.clientWidth, container.clientHeight);
         }
 
         function animateWebGL() {
             heroWebGLFrameId = null;
-            if (!mesh || !renderer || !heroWebGLActive || document.hidden) return;
+            if (!mesh || !renderer || !heroWebGLActive || !heroWebGLInViewport || document.hidden) return;
 
-            heroWebGLElapsed += Math.min(heroWebGLClock.getDelta(), 0.05);
-            const speed = wireframeMode ? 0.48 : 0.18;
-            mesh.rotation.x = heroWebGLElapsed * speed + mouseY * 0.15;
-            mesh.rotation.y = heroWebGLElapsed * speed + mouseX * 0.15;
+            const deltaTime = Math.min(heroWebGLClock.getDelta(), 0.05);
+            heroWebGLElapsed += deltaTime;
+            const motionScale = heroReducedMotion ? 0.08 : 1;
+            const audioValues = heroAudioElement
+                ? VizionAudioEngine.update(heroAudioElement, deltaTime)
+                : { bass: 0, mid: 0, high: 0, pulse: 0, raw: { bass: 0, mid: 0, high: 0 } };
+            const speed = (wireframeMode ? 0.06 : 0.035) * motionScale;
+            mesh.rotation.x = heroWebGLElapsed * speed + mouseY * 0.08 * motionScale;
+            mesh.rotation.y = heroWebGLElapsed * speed + mouseX * 0.08 * motionScale;
 
-            // Légère pulsation en mode RAW
-            const scale = wireframeMode ? 1 + Math.sin(Date.now() * 0.004) * 0.05 : 1.05;
+            const energy = audioValues.bass * 0.55 + audioValues.mid * 0.3 + audioValues.high * 0.15;
+            const scale = (wireframeMode ? 1 : 1.02)
+                + Math.min(0.06, energy * 0.05 + audioValues.pulse * 0.03 * motionScale);
             mesh.scale.set(scale, scale, scale);
 
             renderer.render(scene, camera);
+            VizionAudioEngine.renderDebug(audioValues, 1 / Math.max(deltaTime, 0.001));
             heroWebGLFrameId = requestAnimationFrame(animateWebGL);
         }
 

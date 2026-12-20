@@ -44,17 +44,17 @@
             epAudio.addEventListener('play', () => {
                 epPlaying = true;
                 updateEPPlayButton();
-                if (epVisualizerAnalyser) updateEPVisualizerStatus('AUDIO_REACT // LIVE');
+                if (epVisualizerAudioConnected) updateEPVisualizerStatus('AUDIO_REACT // LIVE');
             });
             epAudio.addEventListener('pause', () => {
                 epPlaying = !epAudio.paused;
                 updateEPPlayButton();
-                if (epVisualizerAnalyser) updateEPVisualizerStatus('AUDIO_REACT // PAUSE');
+                if (epVisualizerAudioConnected) updateEPVisualizerStatus('AUDIO_REACT // PAUSE');
             });
             epAudio.addEventListener('ended', () => {
                 epPlaying = false;
                 updateEPPlayButton();
-                if (epVisualizerAnalyser) updateEPVisualizerStatus('AUDIO_REACT // FIN');
+                if (epVisualizerAudioConnected) updateEPVisualizerStatus('AUDIO_REACT // FIN');
             });
             epAudio.addEventListener('loadedmetadata', updateEPTimeDisplay);
             epAudio.addEventListener('timeupdate', updateEPTimeDisplay);
@@ -117,6 +117,7 @@
             selectTrack(ep.tracks[0]);
             initializeEPVisualizer();
             setEPVisualizerAccent(visualizerAccent);
+            setEPVisualizerPreset(epKey);
         }
 
         function selectTrack(track, autoplay = false) {
@@ -131,6 +132,7 @@
             if (fullscreenTrackSelect) fullscreenTrackSelect.value = track.id;
             if (epAudio) {
                 epAudio.pause();
+                VizionAudioEngine.reset(epAudio);
                 if (epAudio.src) epAudio.currentTime = 0;
                 if (track.audioUrl) {
                     epAudio.src = track.audioUrl;
@@ -138,7 +140,7 @@
                     epAudio.removeAttribute('src');
                 }
                 epAudio.load();
-                updateEPVisualizerStatus(epVisualizerAnalyser ? 'AUDIO_REACT // PAUSE' : 'AUDIO_REACT // PRÊT');
+                updateEPVisualizerStatus(epVisualizerAudioConnected ? 'AUDIO_REACT // PAUSE' : 'AUDIO_REACT // PRÊT');
                 if (autoplay && track.audioUrl) {
                     connectEPVisualizerAudio(epAudio);
                     epAudio.play().catch(error => {
@@ -254,17 +256,28 @@
             const canvas = document.getElementById('vizz-canvas');
             if (!canvas) return;
             const ctx = canvas.getContext('2d');
+            let previousTime = performance.now();
+            let elapsed = 0;
 
             function render() {
-                canvas.width = canvas.clientWidth;
-                canvas.height = canvas.clientHeight;
-                const w = canvas.width;
-                const h = canvas.height;
-                const cx = w / 2;
-                const cy = h / 2;
+                vizzAnimId = null;
+                if (!epVisualizerActive || !epVisualizerInViewport || document.hidden) return;
+
+                const now = performance.now();
+                const deltaTime = Math.min((now - previousTime) / 1000, 0.05);
+                previousTime = now;
+                elapsed += deltaTime;
+                const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+                canvas.width = Math.round(canvas.clientWidth * pixelRatio);
+                canvas.height = Math.round(canvas.clientHeight * pixelRatio);
+                ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+                const cssWidth = canvas.clientWidth;
+                const cssHeight = canvas.clientHeight;
+                const cx = cssWidth / 2;
+                const cy = cssHeight / 2;
 
                 ctx.fillStyle = '#0D0D0D';
-                ctx.fillRect(0, 0, w, h);
+                ctx.fillRect(0, 0, cssWidth, cssHeight);
 
                 const epColor = getComputedStyle(document.getElementById('view-ep'))
                     .getPropertyValue('--ep-visualizer-accent').trim()
@@ -272,14 +285,16 @@
                         .getPropertyValue('--ep-accent').trim()
                     || EP_DATA[currentEPKey].color;
                 const bars = 64;
-                const radius = Math.min(w, h) * 0.22;
+                const radius = Math.min(cssWidth, cssHeight) * 0.22;
+                const delta = Math.min(deltaTime || 1 / 60, 0.05);
+                const audioValues = VizionAudioEngine.update(epAudio, delta);
+                const bandValues = [audioValues.bass, audioValues.mid, audioValues.high];
+                const motionScale = epVisualizerReducedMotion ? 0.08 : 1;
 
-                // Visualiseur radial façon vizz.fm
                 for (let i = 0; i < bars; i++) {
                     const angle = (i / bars) * Math.PI * 2;
-                    const energy = epPlaying
-                        ? (Math.sin(i * 0.35 + Date.now() * 0.008) * 0.5 + 0.5) * 65 + Math.random() * 18
-                        : Math.sin(i * 0.2 + Date.now() * 0.002) * 8 + 10;
+                    const band = bandValues[Math.floor(i / (bars / bandValues.length))];
+                    const energy = 8 + band * 48 + Math.sin(i * 0.35 + elapsed * 0.2) * 3 * motionScale;
 
                     const x1 = cx + Math.cos(angle) * radius;
                     const y1 = cy + Math.sin(angle) * radius;
@@ -287,7 +302,7 @@
                     const y2 = cy + Math.sin(angle) * (radius + energy);
 
                     ctx.strokeStyle = i % 3 === 0 ? '#F4F1EA' : epColor;
-                    ctx.lineWidth = epPlaying ? 4 : 2;
+                    ctx.lineWidth = 2;
                     ctx.beginPath();
                     ctx.moveTo(x1, y1);
                     ctx.lineTo(x2, y2);
@@ -301,6 +316,7 @@
                 ctx.lineWidth = 2;
                 ctx.stroke();
 
+                VizionAudioEngine.renderDebug(audioValues, 1 / Math.max(delta, 0.001));
                 vizzAnimId = requestAnimationFrame(render);
             }
             if (vizzAnimId) cancelAnimationFrame(vizzAnimId);

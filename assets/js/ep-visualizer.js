@@ -9,25 +9,28 @@ let epVisualizerSphere = null;
 let epVisualizerDust = null;
 let epVisualizerFrameId = null;
 let epVisualizerClock = null;
+let epVisualizerElapsed = 0;
 let epVisualizerActive = false;
+let epVisualizerInViewport = true;
 let epVisualizerInitialized = false;
 let epVisualizerFallbackActive = false;
 let epVisualizerMouseX = 0;
 let epVisualizerMouseY = 0;
-let epVisualizerAudioContext = null;
-let epVisualizerAnalyser = null;
-let epVisualizerFrequencyData = null;
-let epVisualizerBands = { bass: 0.08, mid: 0.06, high: 0.08, kick: 0 };
-let epVisualizerPreviousBass = 0;
+let epVisualizerAudioConnected = false;
+let epVisualizerBands = { bass: 0, mid: 0, high: 0, pulse: 0, raw: { bass: 0, mid: 0, high: 0 } };
 let epVisualizerFullscreenListenerReady = false;
 let epVisualizerPseudoFullscreen = false;
+let epVisualizerPreset = null;
+const epVisualizerReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const EP_SPHERE_VERTEX_SHADER = `
     uniform float uTime;
-    uniform float uBass;
-    uniform float uMid;
+    uniform float uEnergy;
     uniform float uHigh;
-    uniform float uKick;
+    uniform float uBaseAmp;
+    uniform float uMaxAmp;
+    uniform float uNoiseFreq;
+    uniform float uNoiseSpeed;
     varying float vPeak;
 
     vec3 mod289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
@@ -85,27 +88,13 @@ const EP_SPHERE_VERTEX_SHADER = `
 
     void main() {
         vec3 direction = normalize(position);
-        float time = uTime * (0.012 + uMid * 0.018);
-        float broadNoise = snoise(direction * 2.8 + vec3(0.0, time, time * 0.7));
-        float turbulence = abs(snoise(direction * (4.4 + uMid * 0.5) + vec3(time * 0.8, 0.0, -time)));
-        float ridges = pow(
-            1.0 - abs(snoise(direction * (3.8 + uHigh * 0.8) + vec3(-time, time * 0.6, 0.0))),
-            5.0
-        );
-        float breath = 0.92 + 0.08 * sin(uTime * 0.2);
-        float displacement = (
-            (0.10 + uBass * 0.08 + uKick * 0.05) * broadNoise
-            + (0.05 + uMid * 0.06) * turbulence
-            + (0.14 + uBass * 0.16 + uHigh * 0.04 + uKick * 0.12) * ridges
-        ) * breath;
+        float time = uTime * uNoiseSpeed;
+        float noise = snoise(direction * uNoiseFreq + vec3(time, time * 0.7, -time * 0.5));
+        float breath = 0.025 * sin(uTime * 0.12);
+        float amplitude = min(0.15, uBaseAmp + uEnergy * uMaxAmp + breath);
+        float displacement = noise * amplitude;
         vec3 displaced = position + normal * displacement;
-        vPeak = clamp(
-            ridges * (1.0 + uHigh * 0.4 + uKick * 0.08)
-            + turbulence * 0.25
-            + max(broadNoise, 0.0) * 0.2,
-            0.0,
-            1.0
-        );
+        vPeak = clamp(0.5 + noise * (0.25 + uHigh * 0.2), 0.0, 1.0);
         gl_Position = projectionMatrix * modelViewMatrix * vec4(displaced, 1.0);
     }
 `;
@@ -156,20 +145,24 @@ function initializeEPVisualizer() {
         epVisualizerCamera.position.z = 3.55;
 
         epVisualizerRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
-        epVisualizerRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+        epVisualizerRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isSmallVisualizerScreen() ? 1.5 : 2));
         epVisualizerRenderer.setClearColor(0x000000, 1);
         epVisualizerRenderer.setSize(container.clientWidth, container.clientHeight);
         epVisualizerRenderer.outputEncoding = THREE.sRGBEncoding;
         container.appendChild(epVisualizerRenderer.domElement);
 
-        const geometry = new THREE.IcosahedronGeometry(1, 5);
+        epVisualizerPreset = VizionAudioEngine.presets[currentEPKey] || VizionAudioEngine.presets.hiver;
+        const detail = isSmallVisualizerScreen() ? 2 : epVisualizerPreset.detail;
+        const geometry = new THREE.IcosahedronGeometry(1, detail);
         const material = new THREE.ShaderMaterial({
             uniforms: {
                 uTime: { value: 0 },
-                uBass: { value: epVisualizerBands.bass },
-                uMid: { value: epVisualizerBands.mid },
-                uHigh: { value: epVisualizerBands.high },
-                uKick: { value: 0 },
+                uEnergy: { value: 0 },
+                uHigh: { value: 0 },
+                uBaseAmp: { value: epVisualizerPreset.baseAmp },
+                uMaxAmp: { value: epVisualizerPreset.maxAmp },
+                uNoiseFreq: { value: epVisualizerPreset.noiseFreq },
+                uNoiseSpeed: { value: epVisualizerPreset.noiseSpeed },
                 uAccent: { value: new THREE.Color(EP_DATA[currentEPKey].color) }
             },
             vertexShader: EP_SPHERE_VERTEX_SHADER,
@@ -180,8 +173,9 @@ function initializeEPVisualizer() {
         epVisualizerSphere = new THREE.Mesh(geometry, material);
         epVisualizerScene.add(epVisualizerSphere);
 
-        const dustPositions = new Float32Array(420 * 3);
-        for (let i = 0; i < 420; i++) {
+        const dustCount = isSmallVisualizerScreen() ? 120 : 280;
+        const dustPositions = new Float32Array(dustCount * 3);
+        for (let i = 0; i < dustCount; i++) {
             const theta = Math.random() * Math.PI * 2;
             const vertical = Math.random() * 2 - 1;
             const radius = 1.2 + Math.random() * 0.75;
@@ -196,7 +190,7 @@ function initializeEPVisualizer() {
             dustGeometry,
             new THREE.PointsMaterial({
                 color: EP_DATA[currentEPKey].color,
-                size: 0.012,
+                size: isSmallVisualizerScreen() ? 0.009 : 0.012,
                 transparent: true,
                 opacity: 0.42,
                 depthWrite: false,
@@ -207,17 +201,26 @@ function initializeEPVisualizer() {
 
         epVisualizerComposer = new THREE.EffectComposer(epVisualizerRenderer);
         epVisualizerComposer.addPass(new THREE.RenderPass(epVisualizerScene, epVisualizerCamera));
-        epVisualizerComposer.addPass(new THREE.UnrealBloomPass(
-            new THREE.Vector2(container.clientWidth, container.clientHeight),
-            0.52,
-            0.45,
-            0.2
-        ));
+        if (!epVisualizerReducedMotion) {
+            epVisualizerComposer.addPass(new THREE.UnrealBloomPass(
+                new THREE.Vector2(container.clientWidth, container.clientHeight),
+                0.16,
+                0.2,
+                0.45
+            ));
+        }
 
         container.addEventListener('pointermove', updateEPVisualizerParallax);
         container.addEventListener('pointerleave', resetEPVisualizerParallax);
         window.addEventListener('resize', resizeEPVisualizer);
         document.addEventListener('visibilitychange', handleEPVisualizerVisibility);
+        if ('IntersectionObserver' in window) {
+            const observer = new IntersectionObserver(entries => {
+                epVisualizerInViewport = entries[0].isIntersecting;
+                setEPVisualizerActive(epVisualizerActive);
+            }, { threshold: 0.05 });
+            observer.observe(document.getElementById('ep-visualizer'));
+        }
         epVisualizerClock = new THREE.Clock();
         epVisualizerInitialized = true;
         fallbackCanvas.classList.add('hidden');
@@ -241,132 +244,77 @@ function setEPVisualizerActive(active) {
         cancelAnimationFrame(vizzAnimId);
         vizzAnimId = null;
     }
-    if (active && epVisualizerInitialized && !document.hidden && !epVisualizerFrameId) {
+    if (active && epVisualizerInViewport && epVisualizerInitialized && !document.hidden && !epVisualizerFrameId) {
         epVisualizerFrameId = requestAnimationFrame(renderEPVisualizer);
     }
-    if (active && epVisualizerFallbackActive && !document.hidden && !vizzAnimId) {
+    if (active && epVisualizerInViewport && epVisualizerFallbackActive && !document.hidden && !vizzAnimId) {
         startVizzLoop();
     }
 }
 
 function renderEPVisualizer() {
     epVisualizerFrameId = null;
-    if (!epVisualizerActive || document.hidden || !epVisualizerComposer) return;
+    if (!epVisualizerActive || !epVisualizerInViewport || document.hidden || !epVisualizerComposer) return;
 
     const deltaTime = Math.min(epVisualizerClock.getDelta(), 0.05);
-    const elapsed = epVisualizerClock.elapsedTime;
+    epVisualizerElapsed += deltaTime;
+    const elapsed = epVisualizerElapsed;
     const uniforms = epVisualizerSphere.material.uniforms;
-    uniforms.uTime.value = elapsed;
+    const motionScale = epVisualizerReducedMotion ? 0.08 : 1;
+    uniforms.uTime.value = elapsed * motionScale;
     updateEPVisualizerAudioBands(deltaTime);
-    uniforms.uBass.value = epVisualizerBands.bass;
-    uniforms.uMid.value = epVisualizerBands.mid;
+    uniforms.uEnergy.value = Math.min(1, epVisualizerBands.bass * 0.55 + epVisualizerBands.mid * 0.3 + epVisualizerBands.high * 0.15);
     uniforms.uHigh.value = epVisualizerBands.high;
-    uniforms.uKick.value = epVisualizerBands.kick;
-    epVisualizerSphere.rotation.x += (epVisualizerMouseY * 0.045 - epVisualizerSphere.rotation.x) * 0.035;
-    epVisualizerSphere.rotation.y += (elapsed * 0.015 + epVisualizerMouseX * 0.055 - epVisualizerSphere.rotation.y) * 0.035;
-    epVisualizerDust.rotation.y = elapsed * 0.006;
+    const rotationEase = 1 - Math.exp(-3 * deltaTime);
+    epVisualizerSphere.rotation.x += (epVisualizerMouseY * 0.045 * motionScale - epVisualizerSphere.rotation.x) * rotationEase;
+    epVisualizerSphere.rotation.y += (epVisualizerPreset.rotation * motionScale * deltaTime
+        + epVisualizerMouseX * 0.055 * motionScale - epVisualizerSphere.rotation.y) * rotationEase;
+    const scale = 1 + epVisualizerBands.pulse * epVisualizerPreset.pulseScale * motionScale;
+    epVisualizerSphere.scale.setScalar(scale);
+    epVisualizerDust.rotation.y = elapsed * 0.006 * motionScale;
     epVisualizerComposer.render();
+    VizionAudioEngine.renderDebug(epVisualizerBands, 1 / Math.max(deltaTime, 0.001));
     epVisualizerFrameId = requestAnimationFrame(renderEPVisualizer);
 }
 
 function connectEPVisualizerAudio(audioElement) {
-    try {
-        const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
-        if (!AudioContextConstructor) {
-            throw new Error('Web Audio API indisponible dans ce navigateur.');
-        }
-
-        if (!epVisualizerAudioContext) {
-            epVisualizerAudioContext = new AudioContextConstructor();
-            epVisualizerAnalyser = epVisualizerAudioContext.createAnalyser();
-            epVisualizerAnalyser.fftSize = 2048;
-            epVisualizerAnalyser.smoothingTimeConstant = 0.72;
-            epVisualizerFrequencyData = new Uint8Array(epVisualizerAnalyser.frequencyBinCount);
-            const source = epVisualizerAudioContext.createMediaElementSource(audioElement);
-            source.connect(epVisualizerAnalyser);
-            epVisualizerAnalyser.connect(epVisualizerAudioContext.destination);
-        }
-
-        if (epVisualizerAudioContext.state === 'suspended') {
-            epVisualizerAudioContext.resume().catch(error => {
-                console.error('Impossible de reprendre l’AudioContext du visualiseur.', error);
-                updateEPVisualizerStatus('AUDIO_REACT // ERREUR');
-            });
-        }
-        updateEPVisualizerStatus('AUDIO_REACT // LIVE');
-    } catch (error) {
-        console.error('Impossible de connecter l’analyse audio du visualiseur.', error);
+    epVisualizerAudioConnected = VizionAudioEngine.connect(audioElement);
+    if (!epVisualizerAudioConnected) {
         updateEPVisualizerStatus('AUDIO_REACT // INDISPONIBLE');
+        return false;
     }
+    VizionAudioEngine.resume().catch(error => {
+        console.error('Impossible de reprendre l’AudioContext du visualiseur.', error);
+        updateEPVisualizerStatus('AUDIO_REACT // ERREUR');
+    });
+    updateEPVisualizerStatus('AUDIO_REACT // LIVE');
+    return true;
 }
 
 function updateEPVisualizerAudioBands(deltaTime) {
-    if (!epVisualizerAnalyser || !epAudio || epAudio.paused) {
-        epVisualizerBands.bass = smoothEPVisualizerBand(epVisualizerBands.bass, 0.08, deltaTime, 0.9, 1.5);
-        epVisualizerBands.mid = smoothEPVisualizerBand(epVisualizerBands.mid, 0.06, deltaTime, 1.0, 1.7);
-        epVisualizerBands.high = smoothEPVisualizerBand(epVisualizerBands.high, 0.08, deltaTime, 0.9, 1.5);
-        epVisualizerBands.kick = smoothEPVisualizerBand(epVisualizerBands.kick, 0, deltaTime, 1.6, 2.6);
-        epVisualizerPreviousBass = 0;
-        return;
-    }
-
-    epVisualizerAnalyser.getByteFrequencyData(epVisualizerFrequencyData);
-    const binWidth = epVisualizerAudioContext.sampleRate / epVisualizerAnalyser.fftSize;
-    const bass = getEPFrequencyBandLevel(0, 120, binWidth);
-    const mid = getEPFrequencyBandLevel(120, 2000, binWidth);
-    const high = getEPFrequencyBandLevel(2000, epVisualizerAudioContext.sampleRate / 2, binWidth);
-    const kick = Math.min(0.45, Math.max(0, bass - epVisualizerPreviousBass) * 2.5);
-    epVisualizerPreviousBass = bass;
-
-    epVisualizerBands.bass = smoothEPVisualizerBand(
-        epVisualizerBands.bass,
-        Math.min(1, Math.sqrt(bass) * 0.95),
-        deltaTime,
-        2.0,
-        3.0
-    );
-    epVisualizerBands.mid = smoothEPVisualizerBand(
-        epVisualizerBands.mid,
-        Math.min(1, Math.sqrt(mid) * 0.75),
-        deltaTime,
-        2.4,
-        3.4
-    );
-    epVisualizerBands.high = smoothEPVisualizerBand(
-        epVisualizerBands.high,
-        Math.min(1, Math.sqrt(high) * 0.85),
-        deltaTime,
-        2.0,
-        3.0
-    );
-    epVisualizerBands.kick = smoothEPVisualizerBand(epVisualizerBands.kick, kick, deltaTime, 1.6, 2.6);
-}
-
-function smoothEPVisualizerBand(current, target, deltaTime, attackTime, releaseTime) {
-    const timeConstant = target > current ? attackTime : releaseTime;
-    const smoothing = 1 - Math.exp(-deltaTime / timeConstant);
-    return current + (target - current) * smoothing;
-}
-
-function getEPFrequencyBandLevel(minFrequency, maxFrequency, binWidth) {
-    const start = Math.max(0, Math.floor(minFrequency / binWidth));
-    const end = Math.min(epVisualizerFrequencyData.length, Math.ceil(maxFrequency / binWidth));
-    if (end <= start) return 0;
-
-    let sum = 0;
-    let peak = 0;
-    for (let index = start; index < end; index++) {
-        const level = epVisualizerFrequencyData[index] / 255;
-        sum += level;
-        peak = Math.max(peak, level);
-    }
-    const average = sum / (end - start);
-    return average * 0.75 + peak * 0.25;
+    epVisualizerBands = epAudio
+        ? VizionAudioEngine.update(epAudio, deltaTime)
+        : { ...VizionAudioEngine.update(null, deltaTime), raw: { bass: 0, mid: 0, high: 0 } };
 }
 
 function setEPVisualizerAccent(color) {
     if (epVisualizerSphere) epVisualizerSphere.material.uniforms.uAccent.value.set(color);
     if (epVisualizerDust) epVisualizerDust.material.color.set(color);
+}
+
+function setEPVisualizerPreset(epKey) {
+    if (!VizionAudioEngine.presets[epKey]) return;
+    epVisualizerPreset = VizionAudioEngine.presets[epKey];
+    if (!epVisualizerSphere) return;
+    const uniforms = epVisualizerSphere.material.uniforms;
+    uniforms.uBaseAmp.value = epVisualizerPreset.baseAmp;
+    uniforms.uMaxAmp.value = epVisualizerPreset.maxAmp;
+    uniforms.uNoiseFreq.value = epVisualizerPreset.noiseFreq;
+    uniforms.uNoiseSpeed.value = epVisualizerPreset.noiseSpeed;
+}
+
+function isSmallVisualizerScreen() {
+    return window.matchMedia('(max-width: 640px)').matches;
 }
 
 function updateEPVisualizerStatus(status) {

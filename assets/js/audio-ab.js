@@ -66,6 +66,11 @@
 
                 // Si un vrai fichier .wav est renseigné, on le joue
                 if (audioEl.querySelector('source')) {
+                    if (VizionAudioEngine.connect(audioEl)) {
+                        VizionAudioEngine.resume().catch(error => {
+                            console.error('Impossible de reprendre l’analyse audio de la démo.', error);
+                        });
+                    }
                     audioEl.play().catch(error => {
                         if (error.name === 'AbortError' && !isUnmixPlaying) return;
                         console.error('Impossible de lire le fichier audio de l’extrait brut.', error);
@@ -115,9 +120,12 @@
             ctx.strokeStyle = '#FF6C00';
             ctx.lineWidth = 2;
             ctx.beginPath();
+            const audioValues = VizionAudioEngine.latest(document.getElementById('local-unmix-audio'));
+            const energy = audioValues.bass * 0.55 + audioValues.mid * 0.3 + audioValues.high * 0.15;
             for (let x = 0; x < canvas.width; x += 6) {
-                const amp = isUnmixPlaying ? (Math.random() * 35 + 5) : 4;
-                const y = canvas.height / 2 + Math.sin(x * 0.05 + Date.now() * 0.01) * amp;
+                const amp = isUnmixPlaying ? 5 + energy * 28 : 4;
+                const phase = x * 0.05 + performance.now() * 0.001;
+                const y = canvas.height / 2 + Math.sin(phase) * amp;
                 if (x === 0) ctx.moveTo(x, y);
                 else ctx.lineTo(x, y);
             }
