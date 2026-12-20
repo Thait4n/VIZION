@@ -120,8 +120,15 @@
             ctx.strokeStyle = '#FF6C00';
             ctx.lineWidth = 2;
             ctx.beginPath();
-            const audioValues = VizionAudioEngine.latest(document.getElementById('local-unmix-audio'));
-            const energy = audioValues.bass * 0.55 + audioValues.mid * 0.3 + audioValues.high * 0.15;
+            const audioElement = document.getElementById('local-unmix-audio');
+            const heroRendererActive = typeof heroWebGLActive !== 'undefined'
+                && heroWebGLActive && heroWebGLInViewport && !document.hidden;
+            const audioValues = isUnmixPlaying && !heroRendererActive
+                ? VizionAudioEngine.update(audioElement, 1 / 60)
+                : VizionAudioEngine.latest(audioElement);
+            const energy = isUnmixPlaying
+                ? audioValues.bass * 0.55 + audioValues.mid * 0.3 + audioValues.high * 0.15
+                : 0;
             for (let x = 0; x < canvas.width; x += 6) {
                 const amp = isUnmixPlaying ? 5 + energy * 28 : 4;
                 const phase = x * 0.05 + performance.now() * 0.001;
