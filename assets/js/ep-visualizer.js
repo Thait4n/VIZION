@@ -19,15 +19,23 @@ let epVisualizerMouseY = 0;
 let epVisualizerAudioConnected = false;
 let epVisualizerBands = { bass: 0, mid: 0, high: 0, pulse: 0, raw: { bass: 0, mid: 0, high: 0 } };
 let epVisualizerFullscreenListenerReady = false;
+let epVisualizerControlsInitialized = false;
 let epVisualizerPseudoFullscreen = false;
 let epVisualizerPreset = null;
+let epVisualizerBloomPass = null;
+let epVisualizerMotionStrength = 1;
+let epVisualizerBrightness = 1;
+const EP_VISUALIZER_SETTINGS_KEY = 'vizion_ep_visualizer_settings';
 const epVisualizerReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const EP_SPHERE_VERTEX_SHADER = `
     uniform float uTime;
     uniform float uEnergy;
+    uniform float uBass;
+    uniform float uMid;
     uniform float uPulse;
     uniform float uHigh;
+    uniform float uMotion;
     uniform float uBaseAmp;
     uniform float uMaxAmp;
     uniform float uNoiseFreq;
@@ -89,11 +97,16 @@ const EP_SPHERE_VERTEX_SHADER = `
 
     void main() {
         vec3 direction = normalize(position);
-        float time = uTime * uNoiseSpeed;
+        float time = uTime * uNoiseSpeed * (1.0 + uEnergy * 1.3);
         float noise = snoise(direction * uNoiseFreq + vec3(time, time * 0.7, -time * 0.5));
         float breath = 0.025 * sin(uTime * 0.12);
-        float amplitude = min(0.12, uBaseAmp + uEnergy * uMaxAmp + breath);
-        float displacement = noise * amplitude + uPulse * 0.03;
+        float amplitude = min(0.18, uBaseAmp + uEnergy * (uMaxAmp + 0.035) + breath);
+        float phase = uTime * (0.7 + uNoiseSpeed * 4.0 + uEnergy);
+        float wave = sin(direction.x * 4.2 + direction.y * 3.4 - direction.z * 2.7 + phase)
+            * cos(direction.z * 3.2 - direction.x * 2.3 - phase * 0.7);
+        float audioDeformation = wave * (uBass * 0.055 + uMid * 0.025);
+        float transientDeformation = uPulse * (0.02 + abs(wave) * 0.065);
+        float displacement = (noise * amplitude + audioDeformation + transientDeformation) * uMotion;
         vec3 displaced = position + normal * displacement;
         vPeak = clamp(0.5 + noise * (0.25 + uHigh * 0.2), 0.0, 1.0);
         gl_Position = projectionMatrix * modelViewMatrix * vec4(displaced, 1.0);
@@ -103,6 +116,7 @@ const EP_SPHERE_VERTEX_SHADER = `
 const EP_SPHERE_FRAGMENT_SHADER = `
     uniform vec3 uAccent;
     uniform float uHigh;
+    uniform float uBrightness;
     varying float vPeak;
     void main() {
         vec3 ivory = vec3(1.0, 0.94, 0.91);
@@ -110,7 +124,7 @@ const EP_SPHERE_FRAGMENT_SHADER = `
         vec3 color = mix(uAccent, ivory, peak);
         color = mix(color, vec3(1.0), pow(vPeak, 5.0) * uHigh * 0.45);
         float glow = 0.7 + vPeak * 1.5 + uHigh * 0.15;
-        gl_FragColor = vec4(color * glow, 1.0);
+        gl_FragColor = vec4(color * glow * uBrightness, 1.0);
     }
 `;
 
@@ -121,6 +135,7 @@ function initializeEPVisualizer() {
         document.addEventListener('keydown', handleEPVisualizerFullscreenKeydown);
         epVisualizerFullscreenListenerReady = true;
     }
+    initializeEPVisualizerControls();
     if (epVisualizerInitialized) {
         setEPVisualizerActive(true);
         return;
@@ -159,8 +174,12 @@ function initializeEPVisualizer() {
             uniforms: {
                 uTime: { value: 0 },
                 uEnergy: { value: 0 },
+                uBass: { value: 0 },
+                uMid: { value: 0 },
                 uPulse: { value: 0 },
                 uHigh: { value: 0 },
+                uMotion: { value: epVisualizerMotionStrength },
+                uBrightness: { value: epVisualizerBrightness },
                 uBaseAmp: { value: epVisualizerPreset.baseAmp },
                 uMaxAmp: { value: epVisualizerPreset.maxAmp },
                 uNoiseFreq: { value: epVisualizerPreset.noiseFreq },
@@ -175,16 +194,12 @@ function initializeEPVisualizer() {
         epVisualizerSphere = new THREE.Mesh(geometry, material);
         epVisualizerScene.add(epVisualizerSphere);
 
-        const dustCount = isSmallVisualizerScreen() ? 120 : 280;
+        const dustCount = isSmallVisualizerScreen() ? 340 : 680;
         const dustPositions = new Float32Array(dustCount * 3);
         for (let i = 0; i < dustCount; i++) {
-            const theta = Math.random() * Math.PI * 2;
-            const vertical = Math.random() * 2 - 1;
-            const radius = 1.2 + Math.random() * 0.75;
-            const horizontal = Math.sqrt(1 - vertical * vertical);
-            dustPositions[i * 3] = radius * horizontal * Math.cos(theta);
-            dustPositions[i * 3 + 1] = radius * vertical;
-            dustPositions[i * 3 + 2] = radius * horizontal * Math.sin(theta);
+            dustPositions[i * 3] = (Math.random() - 0.5) * 10;
+            dustPositions[i * 3 + 1] = (Math.random() - 0.5) * 5.6;
+            dustPositions[i * 3 + 2] = -2.5 - Math.random() * 3;
         }
         const dustGeometry = new THREE.BufferGeometry();
         dustGeometry.setAttribute('position', new THREE.Float32BufferAttribute(dustPositions, 3));
@@ -192,9 +207,9 @@ function initializeEPVisualizer() {
             dustGeometry,
             new THREE.PointsMaterial({
                 color: EP_DATA[currentEPKey].color,
-                size: isSmallVisualizerScreen() ? 0.009 : 0.012,
+                size: isSmallVisualizerScreen() ? 0.012 : 0.016,
                 transparent: true,
-                opacity: 0.42,
+                opacity: 0.48,
                 depthWrite: false,
                 sizeAttenuation: true
             })
@@ -204,13 +219,15 @@ function initializeEPVisualizer() {
         epVisualizerComposer = new THREE.EffectComposer(epVisualizerRenderer);
         epVisualizerComposer.addPass(new THREE.RenderPass(epVisualizerScene, epVisualizerCamera));
         if (!epVisualizerReducedMotion) {
-            epVisualizerComposer.addPass(new THREE.UnrealBloomPass(
+            epVisualizerBloomPass = new THREE.UnrealBloomPass(
                 new THREE.Vector2(container.clientWidth, container.clientHeight),
                 0.16,
                 0.2,
                 0.45
-            ));
+            );
+            epVisualizerComposer.addPass(epVisualizerBloomPass);
         }
+        applyEPVisualizerSettings();
 
         container.addEventListener('pointermove', updateEPVisualizerParallax);
         container.addEventListener('pointerleave', resetEPVisualizerParallax);
@@ -266,14 +283,31 @@ function renderEPVisualizer() {
     uniforms.uTime.value = elapsed * motionScale;
     updateEPVisualizerAudioBands(deltaTime);
     uniforms.uEnergy.value = Math.min(1, epVisualizerBands.bass * 0.55 + epVisualizerBands.mid * 0.3 + epVisualizerBands.high * 0.15);
+    uniforms.uBass.value = epVisualizerBands.bass;
+    uniforms.uMid.value = epVisualizerBands.mid;
     uniforms.uPulse.value = epVisualizerBands.pulse;
     uniforms.uHigh.value = epVisualizerBands.high;
+    uniforms.uMotion.value = epVisualizerMotionStrength * motionScale;
     const rotationEase = 1 - Math.exp(-3 * deltaTime);
-    epVisualizerSphere.rotation.x += (epVisualizerMouseY * 0.045 * motionScale - epVisualizerSphere.rotation.x) * rotationEase;
-    epVisualizerSphere.rotation.y += (epVisualizerPreset.rotation * motionScale * deltaTime
-        + epVisualizerMouseX * 0.055 * motionScale - epVisualizerSphere.rotation.y) * rotationEase;
-    const scale = 1 + uniforms.uEnergy.value * 0.025
-        + epVisualizerBands.pulse * epVisualizerPreset.pulseScale * motionScale;
+    const motion = epVisualizerMotionStrength * motionScale;
+    const targetX = Math.sin(elapsed * 0.42) * 0.1
+        + epVisualizerMouseY * 0.07
+        + epVisualizerBands.bass * 0.04
+        + epVisualizerBands.pulse * 0.07;
+    const targetZ = Math.sin(elapsed * 0.28) * 0.055
+        + epVisualizerBands.high * 0.04
+        + epVisualizerBands.pulse * 0.045;
+    epVisualizerSphere.rotation.x += (targetX - epVisualizerSphere.rotation.x) * rotationEase * motion;
+    epVisualizerSphere.rotation.y += (
+        epVisualizerPreset.rotation * 1.5
+        + Math.sin(elapsed * 0.24) * 0.08
+        + epVisualizerMouseX * 0.055
+        + epVisualizerBands.mid * 0.055
+        + epVisualizerBands.pulse * 0.07
+    ) * deltaTime * motion;
+    epVisualizerSphere.rotation.z += (targetZ - epVisualizerSphere.rotation.z) * rotationEase * motion;
+    const scale = 1 + uniforms.uEnergy.value * 0.012 * motion
+        + epVisualizerBands.pulse * epVisualizerPreset.pulseScale * 0.2 * motion;
     epVisualizerSphere.scale.setScalar(scale);
     epVisualizerDust.rotation.y = elapsed * 0.006 * motionScale;
     epVisualizerComposer.render();
@@ -315,6 +349,92 @@ function setEPVisualizerPreset(epKey) {
     uniforms.uMaxAmp.value = epVisualizerPreset.maxAmp;
     uniforms.uNoiseFreq.value = epVisualizerPreset.noiseFreq;
     uniforms.uNoiseSpeed.value = epVisualizerPreset.noiseSpeed;
+}
+
+function initializeEPVisualizerControls() {
+    if (epVisualizerControlsInitialized) return;
+    const toggle = document.getElementById('ep-visualizer-settings-btn');
+    const panel = document.getElementById('ep-visualizer-settings');
+    const motionControl = document.getElementById('ep-visualizer-motion');
+    const brightnessControl = document.getElementById('ep-visualizer-brightness');
+    if (!toggle || !panel || !motionControl || !brightnessControl) return;
+
+    try {
+        const storedSettings = localStorage.getItem(EP_VISUALIZER_SETTINGS_KEY);
+        if (storedSettings) {
+            const settings = JSON.parse(storedSettings);
+            if (Number.isFinite(settings.motion) && settings.motion >= 0 && settings.motion <= 1.5) {
+                epVisualizerMotionStrength = settings.motion;
+            }
+            if (Number.isFinite(settings.brightness) && settings.brightness >= 0.5 && settings.brightness <= 1.6) {
+                epVisualizerBrightness = settings.brightness;
+            }
+        }
+    } catch (error) {
+        console.error('Impossible de charger les réglages du visualiseur.', error);
+    }
+
+    motionControl.value = String(Math.round(epVisualizerMotionStrength * 100));
+    brightnessControl.value = String(Math.round(epVisualizerBrightness * 100));
+    updateEPVisualizerControlLabels();
+
+    toggle.addEventListener('click', () => {
+        const isExpanded = toggle.getAttribute('aria-expanded') === 'true';
+        toggle.setAttribute('aria-expanded', String(!isExpanded));
+        panel.classList.toggle('hidden', isExpanded);
+    });
+    document.addEventListener('pointerdown', event => {
+        if (panel.classList.contains('hidden')
+            || panel.contains(event.target)
+            || toggle.contains(event.target)) return;
+        panel.classList.add('hidden');
+        toggle.setAttribute('aria-expanded', 'false');
+    });
+    motionControl.addEventListener('input', () => {
+        epVisualizerMotionStrength = Number(motionControl.value) / 100;
+        updateEPVisualizerControlLabels();
+        applyEPVisualizerSettings();
+    });
+    brightnessControl.addEventListener('input', () => {
+        epVisualizerBrightness = Number(brightnessControl.value) / 100;
+        updateEPVisualizerControlLabels();
+        applyEPVisualizerSettings();
+    });
+    motionControl.addEventListener('change', saveEPVisualizerSettings);
+    brightnessControl.addEventListener('change', saveEPVisualizerSettings);
+    epVisualizerControlsInitialized = true;
+}
+
+function updateEPVisualizerControlLabels() {
+    document.getElementById('ep-visualizer-motion-value').textContent =
+        `${Math.round(epVisualizerMotionStrength * 100)}%`;
+    document.getElementById('ep-visualizer-brightness-value').textContent =
+        `${Math.round(epVisualizerBrightness * 100)}%`;
+}
+
+function applyEPVisualizerSettings() {
+    if (epVisualizerSphere) {
+        const uniforms = epVisualizerSphere.material.uniforms;
+        uniforms.uMotion.value = epVisualizerMotionStrength;
+        uniforms.uBrightness.value = epVisualizerBrightness;
+    }
+    if (epVisualizerDust) {
+        epVisualizerDust.material.opacity = Math.min(0.85, 0.48 * epVisualizerBrightness);
+    }
+    if (epVisualizerBloomPass) {
+        epVisualizerBloomPass.strength = 0.16 * epVisualizerBrightness;
+    }
+}
+
+function saveEPVisualizerSettings() {
+    try {
+        localStorage.setItem(EP_VISUALIZER_SETTINGS_KEY, JSON.stringify({
+            motion: epVisualizerMotionStrength,
+            brightness: epVisualizerBrightness
+        }));
+    } catch (error) {
+        console.error('Impossible d’enregistrer les réglages du visualiseur.', error);
+    }
 }
 
 function isSmallVisualizerScreen() {

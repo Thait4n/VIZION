@@ -10,9 +10,9 @@
         pulseDecay: 4.5
     };
     const presets = {
-        hiver: { detail: 3, baseAmp: 0.04, maxAmp: 0.11, noiseFreq: 1.3, noiseSpeed: 0.08, rotation: 0.04, pulseScale: 0.02 },
-        ete: { detail: 3, baseAmp: 0.05, maxAmp: 0.10, noiseFreq: 1.5, noiseSpeed: 0.12, rotation: 0.06, pulseScale: 0.03 },
-        rap: { detail: 3, baseAmp: 0.06, maxAmp: 0.09, noiseFreq: 1.9, noiseSpeed: 0.14, rotation: 0.07, pulseScale: 0.03 }
+        hiver: { detail: 3, baseAmp: 0.04, maxAmp: 0.11, noiseFreq: 1.3, noiseSpeed: 0.22, rotation: 0.04, pulseScale: 0.02 },
+        ete: { detail: 3, baseAmp: 0.05, maxAmp: 0.10, noiseFreq: 1.5, noiseSpeed: 0.26, rotation: 0.06, pulseScale: 0.03 },
+        rap: { detail: 3, baseAmp: 0.06, maxAmp: 0.09, noiseFreq: 1.9, noiseSpeed: 0.3, rotation: 0.07, pulseScale: 0.03 }
     };
     const emptyValues = {
         raw: { bass: 0, mid: 0, high: 0 },

@@ -147,6 +147,8 @@
         }
         #ep-seek,
         #ep-volume,
+        #ep-visualizer-motion,
+        #ep-visualizer-brightness,
         #fullscreen-track-select {
             accent-color: var(--ep-accent);
             cursor: pointer;

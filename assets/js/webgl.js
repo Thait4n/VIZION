@@ -111,8 +111,8 @@
             mesh.rotation.y = heroWebGLElapsed * speed + mouseX * 0.08 * motionScale;
 
             const energy = audioValues.bass * 0.55 + audioValues.mid * 0.3 + audioValues.high * 0.15;
-            const scale = 1.55 + (wireframeMode ? 0 : 0.02)
-                + Math.min(0.12, energy * 0.08 + audioValues.pulse * 0.04 * motionScale);
+            const scale = 0.55 + (wireframeMode ? 0 : 0.02)
+                + Math.min(0.08, energy * 0.06 + audioValues.pulse * 0.03 * motionScale);
             mesh.scale.set(scale, scale, scale);
 
             renderer.render(scene, camera);

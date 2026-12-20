@@ -343,8 +343,23 @@
                         </div>
                         <div class="flex flex-none items-center gap-3 pointer-events-auto">
                             <span id="visualizer-fps" aria-live="polite" class="font-mono text-xs text-mk-paper/50 hidden sm:inline">AUDIO_REACT // PRÊT</span>
+                            <button id="ep-visualizer-settings-btn" type="button" aria-label="Réglages visuels" aria-expanded="false" aria-controls="ep-visualizer-settings" title="Réglages visuels" class="border border-mk-paper/40 bg-mk-black/70 text-mk-paper hover:text-mk-orange hover:border-mk-orange px-2 py-1 text-sm leading-none transition-colors">⚙</button>
                             <button id="ep-fullscreen-btn" type="button" onclick="toggleEPVisualizerFullscreen()" aria-label="Passer en plein écran" title="Plein écran" class="border border-mk-paper/40 bg-mk-black/70 text-mk-paper hover:text-mk-orange hover:border-mk-orange px-2 py-1 text-lg leading-none transition-colors">⛶</button>
                         </div>
+                    </div>
+
+                    <div id="ep-visualizer-settings" class="hidden absolute top-16 right-4 z-30 w-[min(18rem,calc(100%-2rem))] border border-mk-paper/30 bg-mk-black/95 p-4 font-mono text-xs text-mk-paper shadow-xl pointer-events-auto">
+                        <h4 class="mb-3 text-mk-orange">RÉGLAGES VISUELS</h4>
+                        <label for="ep-visualizer-motion" class="mb-1 flex items-center justify-between gap-3">
+                            <span>Force du mouvement</span>
+                            <output id="ep-visualizer-motion-value">100%</output>
+                        </label>
+                        <input id="ep-visualizer-motion" type="range" min="0" max="150" step="5" value="100" aria-label="Force du mouvement" class="mb-4 w-full">
+                        <label for="ep-visualizer-brightness" class="mb-1 flex items-center justify-between gap-3">
+                            <span>Luminosité</span>
+                            <output id="ep-visualizer-brightness-value">100%</output>
+                        </label>
+                        <input id="ep-visualizer-brightness" type="range" min="50" max="160" step="5" value="100" aria-label="Luminosité du visualiseur" class="w-full">
                     </div>
 
                     <!-- Contrôles de lecture en bas du visualiseur -->
