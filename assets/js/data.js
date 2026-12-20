@@ -3,8 +3,8 @@
            ========================================================= */
         
         // Date du prochain drop (Format ISO : 'AAAA-MM-JJTHH:MM:SS')
-        let DOOMSDAY_TARGET_DATE = '2027-01-15T20:00:00';
-        const DOOMSDAY_DROP_TITLE = '42KM (VERSION FINALE)';
+        let DOOMSDAY_TARGET_DATE = '2027-01-10T17:21:00';
+        const DOOMSDAY_DROP_TITLE = 'NOUVO RICH';
 
         // Dépose les musiques dans assets/music/ et les pochettes dans assets/img/.
         // Renseigne audioUrl et coverUrl avec un chemin relatif à index.html.
@@ -12,7 +12,7 @@
             hiver: {
                 title: 'EP_HIVER',
                 tag: 'MOOD_MÉLANCOLIQUE',
-                color: '#FF6C00',
+                color: '#F4138D',
                 coverUrl: 'assets/img/TEST_2.png',
                 tracks: [
                     { id: 'h1', title: 'V1_RAINDROP_UNMIX (Maquette)', duration: '02:32', status: '[RAW_V1]', audioUrl: 'assets/music/V1_RAINDROP.mp3', baseLikes: 14 },
@@ -25,7 +25,7 @@
             ete: {
                 title: 'EP_ETE',
                 tag: 'MOOD_SOLAIRE / FESTIF',
-                color: '#FFD600',
+                color: '#FF7600',
                 coverUrl: 'assets/img/LOGO_SOLSADE.png',
                 tracks: [
                     { id: 'e1', title: 'KATAV2_MIX_TEST', duration: '02:32', status: '[DEMO_V1]', audioUrl: 'assets/music/KATAV2.mp3', baseLikes: 31 },

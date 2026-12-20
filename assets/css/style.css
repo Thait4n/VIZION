@@ -54,6 +54,30 @@
         .view-section.active {
             display: block;
         }
+        #view-ep {
+            --ep-accent: #FF6C00;
+        }
+        #ep-header-title,
+        #ep-mood-tag,
+        #current-track-status,
+        #view-ep .text-mk-orange {
+            color: var(--ep-accent) !important;
+        }
+        #current-track-status {
+            background-color: var(--ep-accent);
+            color: #0D0D0D !important;
+        }
+        #ep-play-btn {
+            background-color: var(--ep-accent);
+        }
+        #ep-play-btn:hover {
+            filter: brightness(1.15);
+        }
+        #ep-seek,
+        #ep-volume {
+            accent-color: var(--ep-accent);
+            cursor: pointer;
+        }
         @keyframes fadeIn {
             from { opacity: 0; transform: translateY(10px); }
             to { opacity: 1; transform: translateY(0); }

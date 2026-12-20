@@ -17,12 +17,4 @@
             document.getElementById('cd-seconds').textContent = String(seconds).padStart(2, '0');
         }
 
-        function updateDoomsdayFromUI() {
-            const val = document.getElementById('admin-date-input').value;
-            if (val) {
-                DOOMSDAY_TARGET_DATE = val;
-                updateDoomsdayCountdown();
-            }
-        }
-
 

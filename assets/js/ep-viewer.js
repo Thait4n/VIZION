@@ -6,15 +6,47 @@
         let epPlaying = false;
         let vizzAnimId = null;
         let epAudio = null;
+        let isSeeking = false;
+        const EP_VOLUME_STORAGE_KEY = 'vizion_ep_volume';
 
         function initializeEPPlayer() {
             epAudio = document.getElementById('ep-audio');
+            const volumeControl = document.getElementById('ep-volume');
+            const savedVolumeValue = localStorage.getItem(EP_VOLUME_STORAGE_KEY);
+            const savedVolume = Number(savedVolumeValue);
+            const initialVolume = savedVolumeValue !== null
+                && Number.isFinite(savedVolume)
+                && savedVolume >= 0
+                && savedVolume <= 1
+                ? savedVolume
+                : 0.8;
+            epAudio.volume = initialVolume;
+            volumeControl.value = String(initialVolume);
+
+            volumeControl.addEventListener('input', () => {
+                epAudio.volume = Number(volumeControl.value);
+                localStorage.setItem(EP_VOLUME_STORAGE_KEY, volumeControl.value);
+            });
+            const seekControl = document.getElementById('ep-seek');
+            seekControl.addEventListener('pointerdown', () => {
+                isSeeking = true;
+            });
+            seekControl.addEventListener('input', () => {
+                isSeeking = true;
+                updateEPTimeDisplay();
+            });
+            seekControl.addEventListener('change', seekEPToControlValue);
+            seekControl.addEventListener('pointerup', () => {
+                requestAnimationFrame(() => {
+                    if (isSeeking) seekEPToControlValue();
+                });
+            });
             epAudio.addEventListener('play', () => {
                 epPlaying = true;
                 updateEPPlayButton();
             });
             epAudio.addEventListener('pause', () => {
-                epPlaying = false;
+                epPlaying = !epAudio.paused;
                 updateEPPlayButton();
             });
             epAudio.addEventListener('ended', () => {
@@ -45,6 +77,7 @@
             currentEPKey = epKey;
             const ep = EP_DATA[epKey];
             switchView('ep');
+            document.getElementById('view-ep').style.setProperty('--ep-accent', ep.color);
 
             document.getElementById('ep-header-title').textContent = ep.title;
             document.getElementById('ep-header-title').style.color = ep.color;
@@ -56,10 +89,10 @@
             ep.tracks.forEach((track, index) => {
                 const item = document.createElement('button');
                 item.className = 'w-full text-left p-4 border-2 border-mk-paper/20 hover:border-mk-orange bg-[#141414] transition-all flex items-center justify-between gap-2';
-                item.onclick = () => selectTrack(track);
+                item.onclick = () => selectTrack(track, true);
                 item.innerHTML = `
                     <div>
-                        <div class="font-mono text-[10px] text-mk-orange">${track.status}</div>
+                        <div class="font-mono text-[10px] ep-accent-text">${track.status}</div>
                         <div class="font-condensed font-bold text-lg uppercase text-mk-paper">${index + 1}. ${track.title}</div>
                     </div>
                     <span class="font-mono text-xs text-mk-paper/60">${track.duration}</span>
@@ -72,10 +105,14 @@
             startVizzLoop();
         }
 
-        function selectTrack(track) {
+        function selectTrack(track, autoplay = false) {
             currentTrack = track;
             epPlaying = false;
+            isSeeking = false;
             updateEPPlayButton();
+            const seek = document.getElementById('ep-seek');
+            seek.value = '0';
+            seek.disabled = true;
             if (epAudio) {
                 epAudio.pause();
                 if (epAudio.src) epAudio.currentTime = 0;
@@ -85,6 +122,12 @@
                     epAudio.removeAttribute('src');
                 }
                 epAudio.load();
+                if (autoplay && track.audioUrl) {
+                    epAudio.play().catch(error => {
+                        if (error.name === 'AbortError' && currentTrack !== track) return;
+                        console.error(`Impossible de lire le fichier audio : ${track.audioUrl}`, error);
+                    });
+                }
             }
             document.getElementById('current-track-title').textContent = track.title;
             document.getElementById('current-track-status').textContent = track.status;
@@ -124,11 +167,33 @@
 
         function updateEPTimeDisplay() {
             if (!currentTrack) return;
-            const currentTime = epAudio ? formatPlaybackTime(epAudio.currentTime) : '00:00';
-            const duration = epAudio && Number.isFinite(epAudio.duration) && epAudio.duration > 0
-                ? formatPlaybackTime(epAudio.duration)
+            const seek = document.getElementById('ep-seek');
+            const hasDuration = epAudio && Number.isFinite(epAudio.duration) && epAudio.duration > 0;
+            seek.disabled = !hasDuration;
+            const durationSeconds = hasDuration ? epAudio.duration : 0;
+            const previewTime = isSeeking && durationSeconds
+                ? (Number(seek.value) / 1000) * durationSeconds
+                : epAudio?.currentTime || 0;
+            const currentTime = formatPlaybackTime(previewTime);
+            const duration = hasDuration
+                ? formatPlaybackTime(durationSeconds)
                 : currentTrack.duration;
             document.getElementById('ep-time-display').textContent = `${currentTime} / ${duration}`;
+            if (!isSeeking) {
+                seek.value = hasDuration
+                    ? String(Math.round((epAudio.currentTime / durationSeconds) * 1000))
+                    : '0';
+            }
+        }
+
+        function seekEPToControlValue() {
+            if (!epAudio || !Number.isFinite(epAudio.duration) || epAudio.duration <= 0) {
+                isSeeking = false;
+                return;
+            }
+            epAudio.currentTime = (Number(document.getElementById('ep-seek').value) / 1000) * epAudio.duration;
+            isSeeking = false;
+            updateEPTimeDisplay();
         }
 
         function formatPlaybackTime(seconds) {
@@ -154,7 +219,8 @@
                 ctx.fillStyle = '#0D0D0D';
                 ctx.fillRect(0, 0, w, h);
 
-                const epColor = EP_DATA[currentEPKey].color;
+                const epColor = getComputedStyle(document.getElementById('view-ep'))
+                    .getPropertyValue('--ep-accent').trim() || EP_DATA[currentEPKey].color;
                 const bars = 64;
                 const radius = Math.min(w, h) * 0.22;
 
@@ -200,7 +266,9 @@
             if (!currentTrack) return;
             const liked = localStorage.getItem(getLikeKey()) === 'true';
             document.getElementById('like-icon').textContent = liked ? '♥' : '♡';
-            document.getElementById('like-icon').style.color = liked ? '#FF6C00' : '#F4F1EA';
+            document.getElementById('like-icon').style.color = liked
+                ? getComputedStyle(document.getElementById('view-ep')).getPropertyValue('--ep-accent').trim()
+                : '#F4F1EA';
             document.getElementById('like-count').textContent = currentTrack.baseLikes + (liked ? 1 : 0);
         }
 

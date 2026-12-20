@@ -337,7 +337,8 @@
                     </div>
 
                     <!-- Contrôles de lecture en bas du visualiseur -->
-                    <div class="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-mk-black via-mk-black/90 to-transparent p-4 sm:p-6 flex items-center justify-between gap-4">
+                    <div class="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-mk-black via-mk-black/90 to-transparent p-4 sm:p-6 flex flex-col gap-3">
+                      <div class="flex items-center justify-between gap-4">
                         <div class="flex items-center gap-3">
                             <button id="ep-play-btn" onclick="toggleEPPlayback()" class="brutal-btn bg-mk-orange text-mk-black w-12 h-12 rounded-sm font-bold text-xl flex items-center justify-center hover:bg-mk-yellow transition-colors">
                                 ▶
@@ -353,6 +354,14 @@
                             <span id="like-icon" class="text-lg">♡</span>
                             <span id="like-count" class="font-mono font-bold text-sm">0</span>
                         </button>
+                      </div>
+                      <div class="flex items-center gap-3">
+                          <input id="ep-seek" type="range" min="0" max="1000" value="0" aria-label="Avancement du morceau" class="min-w-0 flex-1">
+                          <label class="flex items-center gap-2 font-mono text-[10px] text-mk-paper/70" for="ep-volume">
+                              VOL
+                              <input id="ep-volume" type="range" min="0" max="1" step="0.01" value="0.8" aria-label="Volume" class="w-16 sm:w-24">
+                          </label>
+                      </div>
                     </div>
                 </div>
                 <audio id="ep-audio" class="hidden" preload="metadata"></audio>
@@ -388,9 +397,6 @@
                     <!-- Liste générée dynamiquement en JS -->
                 </div>
 
-                <div class="mt-8 p-4 border border-dashed border-mk-paper/30 text-xs font-mono text-mk-paper/60">
-                    <strong>Note :</strong> Pour lier tes fichiers audio (`.mp3` ou `.wav`), renseigne <code>audioUrl</code> dans <code>assets/js/data.js</code>.
-                </div>
             </aside>
         </div>
     </section>
@@ -409,7 +415,7 @@
 
                 <h2 class="font-display font-extrabold text-4xl sm:text-7xl uppercase tracking-tight text-mk-paper">
                     Prochaine sortie :<br>
-                    <span id="doomsday-title" class="text-mk-orange">42KM (VERSION FINALE)</span>
+                    <span id="doomsday-title" class="text-mk-orange">NOUVO RICH</span>
                 </h2>
 
                 <!-- Horloge Géante -->
@@ -432,15 +438,6 @@
                     </div>
                 </div>
 
-                <!-- Panneau discret Config Admin (Pour tester en live) -->
-                <div class="mt-12 inline-block text-left bg-mk-black/90 border border-mk-paper/30 p-4 rounded-sm max-w-md w-full">
-                    <p class="font-mono text-xs text-mk-yellow uppercase font-bold mb-2">⚙ Config Admin (Démo rapide)</p>
-                    <p class="font-mono text-[11px] text-mk-paper/60 mb-3">Modifie la constante <code>DOOMSDAY_TARGET_DATE</code> dans le JS pour figer ta vraie date sur GitHub Pages.</p>
-                    <div class="flex gap-2">
-                        <input id="admin-date-input" type="datetime-local" class="flex-1 bg-[#1a1a1a] border border-mk-paper/30 px-2 py-1 text-xs font-mono text-mk-paper">
-                        <button onclick="updateDoomsdayFromUI()" class="bg-mk-orange text-mk-black font-condensed font-bold uppercase text-xs px-3 py-1 hover:bg-mk-yellow">Tester</button>
-                    </div>
-                </div>
             </div>
         </div>
 
