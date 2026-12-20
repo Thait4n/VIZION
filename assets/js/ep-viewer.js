@@ -76,6 +76,19 @@
                 renderWaveformMarkers(currentTrackComments);
             });
             updateEPCoverImages();
+            updateEPTrackCounts();
+        }
+
+        function updateEPTrackCounts() {
+            document.querySelectorAll('[data-ep-track-count]').forEach(element => {
+                const ep = EP_DATA[element.dataset.epTrackCount];
+                if (!ep || !Array.isArray(ep.tracks)) {
+                    console.error(`Données introuvables pour le compteur de tracks : ${element.dataset.epTrackCount}`);
+                    return;
+                }
+                const count = ep.tracks.length;
+                element.textContent = `${count} ${count === 1 ? 'maquette brute' : 'maquettes brutes'}`;
+            });
         }
 
         function updateEPCoverImages() {
