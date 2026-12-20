@@ -196,10 +196,17 @@ function initializeEPVisualizer() {
 
         const dustCount = isSmallVisualizerScreen() ? 340 : 680;
         const dustPositions = new Float32Array(dustCount * 3);
-        for (let i = 0; i < dustCount; i++) {
-            dustPositions[i * 3] = (Math.random() - 0.5) * 10;
-            dustPositions[i * 3 + 1] = (Math.random() - 0.5) * 5.6;
-            dustPositions[i * 3 + 2] = -2.5 - Math.random() * 3;
+        for (let i = 0; i < dustCount / 2; i++) {
+            const offset = i * 6;
+            const x = 0.2 + Math.random() * 5;
+            const y = (Math.random() - 0.5) * 5.6;
+            const z = -2.5 - Math.random() * 3;
+            dustPositions[offset] = x;
+            dustPositions[offset + 1] = y;
+            dustPositions[offset + 2] = z;
+            dustPositions[offset + 3] = -x;
+            dustPositions[offset + 4] = y;
+            dustPositions[offset + 5] = z;
         }
         const dustGeometry = new THREE.BufferGeometry();
         dustGeometry.setAttribute('position', new THREE.Float32BufferAttribute(dustPositions, 3));
@@ -309,7 +316,6 @@ function renderEPVisualizer() {
     const scale = 1 + uniforms.uEnergy.value * 0.012 * motion
         + epVisualizerBands.pulse * epVisualizerPreset.pulseScale * 0.2 * motion;
     epVisualizerSphere.scale.setScalar(scale);
-    epVisualizerDust.rotation.y = elapsed * 0.006 * motionScale;
     epVisualizerComposer.render();
     VizionAudioEngine.renderDebug(epVisualizerBands, 1 / Math.max(deltaTime, 0.001));
     epVisualizerFrameId = requestAnimationFrame(renderEPVisualizer);
