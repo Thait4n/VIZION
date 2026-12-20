@@ -148,7 +148,7 @@
                     });
                 }
             }
-            document.getElementById('current-track-title').textContent = track.title;
+            renderCurrentTrackTitle(track.title);
             document.getElementById('current-track-status').textContent = track.status;
             updateEPTimeDisplay();
             
@@ -236,6 +236,18 @@
             const minutes = Math.floor(seconds / 60);
             const remainder = Math.floor(seconds % 60);
             return `${String(minutes).padStart(2, '0')}:${String(remainder).padStart(2, '0')}`;
+        }
+
+        function renderCurrentTrackTitle(title) {
+            const element = document.getElementById('current-track-title');
+            element.replaceChildren();
+            title.split('_').forEach((part, index, parts) => {
+                if (index > 0) element.appendChild(document.createTextNode('_'));
+                element.appendChild(document.createTextNode(part));
+                if (index < parts.length - 1) element.appendChild(document.createElement('wbr'));
+            });
+            element.title = title;
+            element.classList.toggle('ep-track-title--long', title.length > 32);
         }
 
         function startVizzLoop() {

@@ -60,20 +60,69 @@
         #ep-visualizer {
             background: #000;
         }
+        .ep-track-title {
+            max-width: 100%;
+            overflow-wrap: anywhere;
+            font-size: clamp(1.25rem, 3.8vw, 2.25rem) !important;
+            display: -webkit-box;
+            -webkit-box-orient: vertical;
+            -webkit-line-clamp: 3;
+            line-clamp: 3;
+            overflow: hidden;
+        }
+        .ep-track-title--long {
+            font-size: clamp(1.05rem, 2.6vw, 1.7rem) !important;
+        }
         #ep-webgl-container canvas {
             display: block;
             width: 100%;
             height: 100%;
         }
-        #ep-visualizer:fullscreen {
+        #ep-visualizer:fullscreen,
+        #ep-visualizer:-webkit-full-screen {
             width: 100vw;
             height: 100vh;
             height: 100dvh;
             max-width: none;
             aspect-ratio: auto;
             border: 0;
+            background: #000;
         }
-        #ep-visualizer:fullscreen #fullscreen-track-control {
+        #ep-visualizer.is-pseudo-fs {
+            position: fixed;
+            inset: 0;
+            z-index: 10000;
+            width: 100vw;
+            height: 100vh;
+            height: 100dvh;
+            max-width: none;
+            aspect-ratio: auto;
+            border: 0;
+            background: #000;
+        }
+        html.has-pseudo-fullscreen {
+            overflow: hidden;
+        }
+        #ep-visualizer:fullscreen .ep-track-title,
+        #ep-visualizer:-webkit-full-screen .ep-track-title,
+        #ep-visualizer.is-pseudo-fs .ep-track-title {
+            font-size: clamp(1rem, 2.8vw, 1.8rem) !important;
+        }
+        #ep-visualizer:fullscreen > .top-4,
+        #ep-visualizer:-webkit-full-screen > .top-4,
+        #ep-visualizer.is-pseudo-fs > .top-4 {
+            top: max(1rem, env(safe-area-inset-top));
+            left: max(1rem, env(safe-area-inset-left));
+            right: max(1rem, env(safe-area-inset-right));
+        }
+        #ep-visualizer:fullscreen > .bottom-0,
+        #ep-visualizer:-webkit-full-screen > .bottom-0,
+        #ep-visualizer.is-pseudo-fs > .bottom-0 {
+            padding-bottom: max(1rem, env(safe-area-inset-bottom));
+        }
+        #ep-visualizer:fullscreen #fullscreen-track-control,
+        #ep-visualizer:-webkit-full-screen #fullscreen-track-control,
+        #ep-visualizer.is-pseudo-fs #fullscreen-track-control {
             display: flex;
         }
         #fullscreen-track-select {

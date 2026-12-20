@@ -20,6 +20,7 @@ let epVisualizerFrequencyData = null;
 let epVisualizerBands = { bass: 0.08, mid: 0.06, high: 0.08, kick: 0 };
 let epVisualizerPreviousBass = 0;
 let epVisualizerFullscreenListenerReady = false;
+let epVisualizerPseudoFullscreen = false;
 
 const EP_SPHERE_VERTEX_SHADER = `
     uniform float uTime;
@@ -126,6 +127,8 @@ const EP_SPHERE_FRAGMENT_SHADER = `
 function initializeEPVisualizer() {
     if (!epVisualizerFullscreenListenerReady) {
         document.addEventListener('fullscreenchange', handleEPVisualizerFullscreen);
+        document.addEventListener('webkitfullscreenchange', handleEPVisualizerFullscreen);
+        document.addEventListener('keydown', handleEPVisualizerFullscreenKeydown);
         epVisualizerFullscreenListenerReady = true;
     }
     if (epVisualizerInitialized) {
@@ -375,33 +378,60 @@ function toggleEPVisualizerFullscreen() {
     const visualizer = document.getElementById('ep-visualizer');
     if (!visualizer) return;
 
-    if (document.fullscreenElement === visualizer) {
-        document.exitFullscreen().catch(error => {
-            console.error('Impossible de quitter le plein écran du visualiseur.', error);
-        });
+    const fullscreenElement = document.fullscreenElement || document.webkitFullscreenElement;
+    if (fullscreenElement) {
+        if (fullscreenElement !== visualizer) return;
+        const exitFullscreen = document.exitFullscreen || document.webkitExitFullscreen;
+        if (exitFullscreen) {
+            Promise.resolve(exitFullscreen.call(document)).catch(error => {
+                console.error('Impossible de quitter le plein écran du visualiseur.', error);
+            });
+        }
         return;
     }
 
-    if (!visualizer.requestFullscreen) {
-        console.error('Le plein écran n’est pas pris en charge par ce navigateur.');
-        updateEPVisualizerStatus('PLEIN ÉCRAN // INDISPONIBLE');
+    if (epVisualizerPseudoFullscreen) {
+        setPseudoFullscreen(visualizer, false);
         return;
     }
 
-    visualizer.requestFullscreen().catch(error => {
+    const requestFullscreen = visualizer.requestFullscreen || visualizer.webkitRequestFullscreen;
+    if (!requestFullscreen) {
+        setPseudoFullscreen(visualizer, true);
+        return;
+    }
+
+    Promise.resolve(requestFullscreen.call(visualizer)).catch(error => {
         console.error('Impossible d’afficher le visualiseur en plein écran.', error);
+        setPseudoFullscreen(visualizer, true);
     });
 }
 
+function setPseudoFullscreen(stage, enabled) {
+    epVisualizerPseudoFullscreen = enabled;
+    stage.classList.toggle('is-pseudo-fs', enabled);
+    document.documentElement.classList.toggle('has-pseudo-fullscreen', enabled);
+    handleEPVisualizerFullscreen();
+}
+
+function handleEPVisualizerFullscreenKeydown(event) {
+    if (event.key === 'Escape' && epVisualizerPseudoFullscreen) {
+        setPseudoFullscreen(document.getElementById('ep-visualizer'), false);
+    }
+}
+
 function handleEPVisualizerFullscreen() {
-    const isFullscreen = document.fullscreenElement === document.getElementById('ep-visualizer');
+    const stage = document.getElementById('ep-visualizer');
+    const isFullscreen = document.fullscreenElement === stage
+        || document.webkitFullscreenElement === stage
+        || epVisualizerPseudoFullscreen;
     const button = document.getElementById('ep-fullscreen-btn');
     if (button) {
         button.textContent = isFullscreen ? '×' : '⛶';
         button.setAttribute('aria-label', isFullscreen ? 'Quitter le plein écran' : 'Passer en plein écran');
         button.title = isFullscreen ? 'Quitter le plein écran' : 'Plein écran';
     }
-    resizeEPVisualizer();
+    requestAnimationFrame(resizeEPVisualizer);
 }
 
 function resizeEPVisualizer() {
@@ -411,6 +441,7 @@ function resizeEPVisualizer() {
 
     epVisualizerCamera.aspect = container.clientWidth / container.clientHeight;
     epVisualizerCamera.updateProjectionMatrix();
+    epVisualizerRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     epVisualizerRenderer.setSize(container.clientWidth, container.clientHeight);
     epVisualizerComposer.setSize(container.clientWidth, container.clientHeight);
 }

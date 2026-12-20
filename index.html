@@ -339,12 +339,12 @@
                     <canvas id="vizz-canvas" class="hidden w-full h-full block" aria-hidden="true"></canvas>
                     
                     <!-- Infos superposées façon vizz.fm -->
-                    <div class="absolute top-4 left-4 right-4 flex justify-between items-start pointer-events-none">
-                        <div>
+                    <div class="absolute top-4 left-4 right-4 z-20 flex items-start gap-4 pointer-events-none">
+                        <div class="min-w-0 flex-1">
                             <span id="current-track-status" class="bg-mk-orange text-mk-black font-mono text-[10px] sm:text-xs font-bold px-2 py-0.5 uppercase">[RAW_V1]</span>
-                            <h3 id="current-track-title" class="font-display font-extrabold text-2xl sm:text-4xl text-mk-paper mt-1 drop-shadow-lg">Sélectionne une track</h3>
+                            <h3 id="current-track-title" class="ep-track-title font-display font-extrabold text-2xl sm:text-4xl text-mk-paper mt-1 drop-shadow-lg" title="Sélectionne une track">Sélectionne une track</h3>
                         </div>
-                        <div class="flex items-center gap-3 pointer-events-auto">
+                        <div class="flex flex-none items-center gap-3 pointer-events-auto">
                             <span id="visualizer-fps" aria-live="polite" class="font-mono text-xs text-mk-paper/50 hidden sm:inline">AUDIO_REACT // PRÊT</span>
                             <button id="ep-fullscreen-btn" type="button" onclick="toggleEPVisualizerFullscreen()" aria-label="Passer en plein écran" title="Plein écran" class="border border-mk-paper/40 bg-mk-black/70 text-mk-paper hover:text-mk-orange hover:border-mk-orange px-2 py-1 text-lg leading-none transition-colors">⛶</button>
                         </div>
