@@ -44,14 +44,17 @@
             epAudio.addEventListener('play', () => {
                 epPlaying = true;
                 updateEPPlayButton();
+                if (epVisualizerAnalyser) updateEPVisualizerStatus('AUDIO_REACT // LIVE');
             });
             epAudio.addEventListener('pause', () => {
                 epPlaying = !epAudio.paused;
                 updateEPPlayButton();
+                if (epVisualizerAnalyser) updateEPVisualizerStatus('AUDIO_REACT // PAUSE');
             });
             epAudio.addEventListener('ended', () => {
                 epPlaying = false;
                 updateEPPlayButton();
+                if (epVisualizerAnalyser) updateEPVisualizerStatus('AUDIO_REACT // FIN');
             });
             epAudio.addEventListener('loadedmetadata', updateEPTimeDisplay);
             epAudio.addEventListener('timeupdate', updateEPTimeDisplay);
@@ -78,6 +81,8 @@
             const ep = EP_DATA[epKey];
             switchView('ep');
             document.getElementById('view-ep').style.setProperty('--ep-accent', ep.color);
+            const visualizerAccent = epKey === 'ete' ? '#FFD600' : ep.color;
+            document.getElementById('view-ep').style.setProperty('--ep-visualizer-accent', visualizerAccent);
 
             document.getElementById('ep-header-title').textContent = ep.title;
             document.getElementById('ep-header-title').style.color = ep.color;
@@ -99,10 +104,19 @@
                 `;
                 list.appendChild(item);
             });
+            const fullscreenTrackSelect = document.getElementById('fullscreen-track-select');
+            fullscreenTrackSelect.replaceChildren();
+            ep.tracks.forEach(track => {
+                const option = document.createElement('option');
+                option.value = track.id;
+                option.textContent = track.title;
+                fullscreenTrackSelect.appendChild(option);
+            });
 
             // Sélectionner la première track par défaut
             selectTrack(ep.tracks[0]);
-            startVizzLoop();
+            initializeEPVisualizer();
+            setEPVisualizerAccent(visualizerAccent);
         }
 
         function selectTrack(track, autoplay = false) {
@@ -113,6 +127,8 @@
             const seek = document.getElementById('ep-seek');
             seek.value = '0';
             seek.disabled = true;
+            const fullscreenTrackSelect = document.getElementById('fullscreen-track-select');
+            if (fullscreenTrackSelect) fullscreenTrackSelect.value = track.id;
             if (epAudio) {
                 epAudio.pause();
                 if (epAudio.src) epAudio.currentTime = 0;
@@ -122,10 +138,13 @@
                     epAudio.removeAttribute('src');
                 }
                 epAudio.load();
+                updateEPVisualizerStatus(epVisualizerAnalyser ? 'AUDIO_REACT // PAUSE' : 'AUDIO_REACT // PRÊT');
                 if (autoplay && track.audioUrl) {
+                    connectEPVisualizerAudio(epAudio);
                     epAudio.play().catch(error => {
                         if (error.name === 'AbortError' && currentTrack !== track) return;
                         console.error(`Impossible de lire le fichier audio : ${track.audioUrl}`, error);
+                        updateEPVisualizerStatus('AUDIO_REACT // ERREUR');
                     });
                 }
             }
@@ -137,6 +156,16 @@
             renderComments();
         }
 
+        function selectFullscreenEPTrack() {
+            const trackId = document.getElementById('fullscreen-track-select').value;
+            const track = EP_DATA[currentEPKey].tracks.find(item => item.id === trackId);
+            if (!track) {
+                console.error(`Morceau introuvable pour l’EP ${currentEPKey} : ${trackId}`);
+                return;
+            }
+            selectTrack(track, true);
+        }
+
         function toggleEPPlayback() {
             if (!currentTrack) return;
             if (currentTrack.audioUrl) {
@@ -145,10 +174,12 @@
                     return;
                 }
                 if (epAudio.paused) {
+                    connectEPVisualizerAudio(epAudio);
                     epAudio.play().catch(error => {
                         console.error(`Impossible de lire le fichier audio : ${currentTrack.audioUrl}`, error);
                         epPlaying = false;
                         updateEPPlayButton();
+                        updateEPVisualizerStatus('AUDIO_REACT // ERREUR');
                     });
                 } else {
                     epAudio.pause();
@@ -162,7 +193,10 @@
 
         function updateEPPlayButton() {
             const button = document.getElementById('ep-play-btn');
-            if (button) button.textContent = epPlaying ? '■' : '▶';
+            if (button) {
+                button.textContent = epPlaying ? '■' : '▶';
+                button.setAttribute('aria-label', epPlaying ? 'Mettre en pause' : 'Lire le morceau');
+            }
         }
 
         function updateEPTimeDisplay() {
@@ -220,7 +254,10 @@
                 ctx.fillRect(0, 0, w, h);
 
                 const epColor = getComputedStyle(document.getElementById('view-ep'))
-                    .getPropertyValue('--ep-accent').trim() || EP_DATA[currentEPKey].color;
+                    .getPropertyValue('--ep-visualizer-accent').trim()
+                    || getComputedStyle(document.getElementById('view-ep'))
+                        .getPropertyValue('--ep-accent').trim()
+                    || EP_DATA[currentEPKey].color;
                 const bars = 64;
                 const radius = Math.min(w, h) * 0.22;
 

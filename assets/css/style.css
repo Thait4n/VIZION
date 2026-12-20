@@ -57,6 +57,29 @@
         #view-ep {
             --ep-accent: #FF6C00;
         }
+        #ep-visualizer {
+            background: #000;
+        }
+        #ep-webgl-container canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        #ep-visualizer:fullscreen {
+            width: 100vw;
+            height: 100vh;
+            height: 100dvh;
+            max-width: none;
+            aspect-ratio: auto;
+            border: 0;
+        }
+        #ep-visualizer:fullscreen #fullscreen-track-control {
+            display: flex;
+        }
+        #fullscreen-track-select {
+            border-color: var(--ep-accent);
+            accent-color: var(--ep-accent);
+        }
         #ep-header-title,
         #ep-mood-tag,
         #current-track-status,
@@ -74,7 +97,8 @@
             filter: brightness(1.15);
         }
         #ep-seek,
-        #ep-volume {
+        #ep-volume,
+        #fullscreen-track-select {
             accent-color: var(--ep-accent);
             cursor: pointer;
         }

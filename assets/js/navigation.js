@@ -15,6 +15,7 @@
                 activeBtn.classList.remove('text-mk-paper');
             }
             setHeroWebGLActive(viewName === 'home');
+            setEPVisualizerActive(viewName === 'ep');
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
 

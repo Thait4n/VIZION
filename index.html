@@ -8,6 +8,13 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Three.js (WebGL 3D) -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/Pass.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
     <!-- Google Fonts (Style Moneta Bold -> Syne / Komu New D -> Oswald & Space Mono) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -324,8 +331,9 @@
             <!-- ZONE GAUCHE : Visualiseur Audio (style vizz.fm) + Commentaires -->
             <div class="lg:col-span-8 flex flex-col border-b-2 lg:border-b-0 lg:border-r-2 border-mk-paper/20">
                 <!-- Canvas du Visualiseur -->
-                <div class="relative bg-mk-black w-full aspect-video sm:aspect-[16/9] border-b-2 border-mk-paper/20 overflow-hidden">
-                    <canvas id="vizz-canvas" class="w-full h-full block"></canvas>
+                <div id="ep-visualizer" class="relative bg-black w-full aspect-video sm:aspect-[16/9] border-b-2 border-mk-paper/20 overflow-hidden">
+                    <div id="ep-webgl-container" class="absolute inset-0" aria-hidden="true"></div>
+                    <canvas id="vizz-canvas" class="hidden w-full h-full block" aria-hidden="true"></canvas>
                     
                     <!-- Infos superposées façon vizz.fm -->
                     <div class="absolute top-4 left-4 right-4 flex justify-between items-start pointer-events-none">
@@ -333,7 +341,10 @@
                             <span id="current-track-status" class="bg-mk-orange text-mk-black font-mono text-[10px] sm:text-xs font-bold px-2 py-0.5 uppercase">[RAW_V1]</span>
                             <h3 id="current-track-title" class="font-display font-extrabold text-2xl sm:text-4xl text-mk-paper mt-1 drop-shadow-lg">Sélectionne une track</h3>
                         </div>
-                        <span id="visualizer-fps" class="font-mono text-xs text-mk-paper/50 hidden sm:inline">AUDIO_REACT // ON</span>
+                        <div class="flex items-center gap-3 pointer-events-auto">
+                            <span id="visualizer-fps" aria-live="polite" class="font-mono text-xs text-mk-paper/50 hidden sm:inline">AUDIO_REACT // PRÊT</span>
+                            <button id="ep-fullscreen-btn" type="button" onclick="toggleEPVisualizerFullscreen()" aria-label="Passer en plein écran" title="Plein écran" class="border border-mk-paper/40 bg-mk-black/70 text-mk-paper hover:text-mk-orange hover:border-mk-orange px-2 py-1 text-lg leading-none transition-colors">⛶</button>
+                        </div>
                     </div>
 
                     <!-- Contrôles de lecture en bas du visualiseur -->
@@ -347,6 +358,10 @@
                                 <div class="font-mono text-xs text-mk-orange uppercase">Lecteur Maquette</div>
                                 <div id="ep-time-display" class="font-mono text-sm text-mk-paper">00:00 / 02:34</div>
                             </div>
+                            <label id="fullscreen-track-control" class="hidden items-center gap-2 font-mono text-[10px] text-mk-paper/70">
+                                <span class="sr-only">Choisir un morceau</span>
+                                <select id="fullscreen-track-select" aria-label="Choisir un morceau" onchange="selectFullscreenEPTrack()" class="max-w-[35vw] bg-mk-black border border-mk-paper/40 px-2 py-2 text-xs text-mk-paper"></select>
+                            </label>
                         </div>
 
                         <!-- Bouton Like Interactif -->
@@ -456,10 +471,9 @@
                         <span class="absolute top-2 right-2 bg-mk-black text-mk-paper font-mono text-[10px] px-2 py-0.5">2025</span>
                     </div>
                     <h4 class="font-display font-bold text-2xl text-mk-paper">42KM — Thatan</h4>
-                    <p class="font-mono text-xs text-mk-paper/60 mt-1">Single / Extrait disponible</p>
+                    <p class="font-mono text-xs text-mk-paper/60 mt-1">Single Dispo</p>
                     <div class="mt-4 flex flex-wrap gap-2">
                         <a href="http://soundcloud.com/gang-720570663/thatan-42km-extrait-de-la" target="_blank" class="bg-mk-orange text-mk-black font-condensed font-bold uppercase text-xs px-3 py-1.5 hover:bg-mk-yellow">SoundCloud ↗</a>
-                        <a href="#" class="border border-mk-paper/40 text-mk-paper font-condensed font-bold uppercase text-xs px-3 py-1.5 hover:bg-mk-paper hover:text-mk-black">Spotify</a>
                     </div>
                 </div>
 
@@ -467,13 +481,12 @@
                 <div class="bg-[#141414] border-2 border-mk-paper/30 hover:border-mk-orange p-5 transition-all group">
                     <div class="aspect-square bg-mk-paper/10 border border-mk-paper/20 mb-4 flex items-center justify-center relative overflow-hidden">
                         <span class="font-display font-extrabold text-5xl text-mk-paper/30 group-hover:scale-110 transition-transform">002</span>
-                        <span class="absolute top-2 right-2 bg-mk-black text-mk-paper font-mono text-[10px] px-2 py-0.5">2025</span>
+                        <span class="absolute top-2 right-2 bg-mk-black text-mk-paper font-mono text-[10px] px-2 py-0.5">2026</span>
                     </div>
-                    <h4 class="font-display font-bold text-2xl text-mk-paper">NOIR BÉTON</h4>
-                    <p class="font-mono text-xs text-mk-paper/60 mt-1">Single / Archive</p>
+                    <h4 class="font-display font-bold text-2xl text-mk-paper">DOUBLE T - AMOTZO FT.THATAN</h4>
+                    <p class="font-mono text-xs text-mk-paper/60 mt-1">Single Dispo</p>
                     <div class="mt-4 flex flex-wrap gap-2">
-                        <a href="#" class="bg-mk-orange text-mk-black font-condensed font-bold uppercase text-xs px-3 py-1.5 hover:bg-mk-yellow">SoundCloud ↗</a>
-                        <a href="#" class="border border-mk-paper/40 text-mk-paper font-condensed font-bold uppercase text-xs px-3 py-1.5 hover:bg-mk-paper hover:text-mk-black">Apple Music</a>
+                        <a href="https://soundcloud.com/amotzo26/double-t?utm_source=clipboard&utm_medium=text&utm_campaign=social_sharing" class="bg-mk-orange text-mk-black font-condensed font-bold uppercase text-xs px-3 py-1.5 hover:bg-mk-yellow">SoundCloud ↗</a>
                     </div>
                 </div>
 
@@ -481,10 +494,10 @@
                 <div class="bg-[#141414] border-2 border-mk-paper/30 hover:border-mk-orange p-5 transition-all group">
                     <div class="aspect-square bg-mk-red/15 border border-mk-paper/20 mb-4 flex items-center justify-center relative overflow-hidden">
                         <span class="font-display font-extrabold text-5xl text-mk-red/40 group-hover:scale-110 transition-transform">003</span>
-                        <span class="absolute top-2 right-2 bg-mk-black text-mk-paper font-mono text-[10px] px-2 py-0.5">2024</span>
+                        <span class="absolute top-2 right-2 bg-mk-black text-mk-paper font-mono text-[10px] px-2 py-0.5">2027</span>
                     </div>
-                    <h4 class="font-display font-bold text-2xl text-mk-paper">SOUS-SOL V2</h4>
-                    <p class="font-mono text-xs text-mk-paper/60 mt-1">EP / Archive</p>
+                    <h4 class="font-display font-bold text-2xl text-mk-paper">NOUVO RICH (ça arrive)</h4>
+                    <p class="font-mono text-xs text-mk-paper/60 mt-1">SINGLE BIENTOT DISPONIBLE</p>
                     <div class="mt-4 flex flex-wrap gap-2">
                         <a href="#" class="bg-mk-orange text-mk-black font-condensed font-bold uppercase text-xs px-3 py-1.5 hover:bg-mk-yellow">SoundCloud ↗</a>
                         <a href="#" class="border border-mk-paper/40 text-mk-paper font-condensed font-bold uppercase text-xs px-3 py-1.5 hover:bg-mk-paper hover:text-mk-black">Spotify</a>
@@ -505,6 +518,7 @@
     <script src="assets/js/data.js"></script>
     <script src="assets/js/navigation.js"></script>
     <script src="assets/js/webgl.js"></script>
+    <script src="assets/js/ep-visualizer.js"></script>
     <script src="assets/js/audio-ab.js"></script>
     <script src="assets/js/ep-viewer.js"></script>
     <script src="assets/js/releases.js"></script>
