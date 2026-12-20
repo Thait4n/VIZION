@@ -106,17 +106,24 @@
                 return data || [];
             }
 
-            async function addComment(trackId, pseudo, content) {
+            async function addComment(trackId, pseudo, content, timestampSeconds) {
                 const user = await ensureSession();
                 const db = getClient();
                 const cleanPseudo = pseudo.trim();
                 const cleanContent = content.trim();
-                const match = /\b(\d{1,2}):(\d{2})\b/.exec(cleanContent);
-                let timestampSeconds = null;
-                if (match) {
-                    const minutes = Number(match[1]);
-                    const seconds = Number(match[2]);
-                    if (seconds < 60) timestampSeconds = (minutes * 60) + seconds;
+                let cleanTimestamp = null;
+                if (timestampSeconds === null) {
+                    cleanTimestamp = null;
+                } else if (timestampSeconds !== undefined) {
+                    if (!Number.isSafeInteger(timestampSeconds) || timestampSeconds < 0) {
+                        throw new Error('Le timecode doit être un nombre entier positif.');
+                    }
+                    cleanTimestamp = timestampSeconds;
+                } else {
+                    const match = /\b(\d+):(\d{2})\b/.exec(cleanContent);
+                    if (match && Number(match[2]) < 60) {
+                        cleanTimestamp = (Number(match[1]) * 60) + Number(match[2]);
+                    }
                 }
 
                 const { data, error } = await db
@@ -126,7 +133,7 @@
                         user_id: user.id,
                         pseudo: cleanPseudo,
                         content: cleanContent,
-                        timestamp_seconds: timestampSeconds,
+                        timestamp_seconds: cleanTimestamp,
                         status: 'visible'
                     })
                     .select('id,pseudo,content,timestamp_seconds,created_at,status')
