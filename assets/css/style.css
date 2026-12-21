@@ -626,6 +626,12 @@
 
             #ep-waveform-container {
                 height: 64px;
+                touch-action: pan-y;
+                cursor: pointer;
+            }
+
+            #ep-waveform-container #ep-seek {
+                pointer-events: none;
             }
 
             #ep-waveform-markers button {

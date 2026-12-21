@@ -277,9 +277,9 @@
         function updateEPTimeDisplay() {
             if (!currentTrack) return;
             const seek = document.getElementById('ep-seek');
-            const hasDuration = epAudio && Number.isFinite(epAudio.duration) && epAudio.duration > 0;
+            const durationSeconds = getEPDuration();
+            const hasDuration = durationSeconds > 0;
             seek.disabled = !hasDuration;
-            const durationSeconds = hasDuration ? epAudio.duration : 0;
             const previewTime = isSeeking && durationSeconds
                 ? (Number(seek.value) / 1000) * durationSeconds
                 : epAudio?.currentTime || 0;
@@ -297,23 +297,25 @@
         }
 
         function seekEPToControlValue() {
-            if (!epAudio || !Number.isFinite(epAudio.duration) || epAudio.duration <= 0) {
+            const duration = getEPDuration();
+            if (!epAudio || duration <= 0) {
                 isSeeking = false;
                 return;
             }
-            epAudio.currentTime = (Number(document.getElementById('ep-seek').value) / 1000) * epAudio.duration;
+            epAudio.currentTime = (Number(document.getElementById('ep-seek').value) / 1000) * duration;
             isSeeking = false;
             handleEPTimeUpdate();
         }
 
-        function seekEPFromPointerEvent(event) {
-            if (!epAudio || !Number.isFinite(epAudio.duration) || epAudio.duration <= 0) return;
+        function seekEPFromPointerEvent(event, target = document.getElementById('ep-seek')) {
+            const duration = getEPDuration();
+            if (!epAudio || duration <= 0) return;
             const seekControl = document.getElementById('ep-seek');
-            const bounds = seekControl.getBoundingClientRect();
+            const bounds = target.getBoundingClientRect();
             if (!bounds.width) return;
             const ratio = Math.max(0, Math.min(1, (event.clientX - bounds.left) / bounds.width));
             seekControl.value = String(Math.round(ratio * 1000));
-            epAudio.currentTime = ratio * epAudio.duration;
+            epAudio.currentTime = ratio * duration;
             handleEPTimeUpdate();
         }
 
@@ -370,6 +372,27 @@
             const container = document.getElementById('ep-waveform-container');
             if (!canvas || !container) return;
             container.style.touchAction = 'pan-y';
+            container.addEventListener('pointerdown', event => {
+                if (event.target !== container && event.target !== canvas) return;
+                isSeeking = true;
+                container.setPointerCapture?.(event.pointerId);
+                seekEPFromPointerEvent(event, container);
+            });
+            container.addEventListener('pointermove', event => {
+                if (!isSeeking || event.target !== container) return;
+                seekEPFromPointerEvent(event, container);
+            });
+            container.addEventListener('pointerup', event => {
+                if (!isSeeking || event.target !== container) return;
+                seekEPFromPointerEvent(event, container);
+                seekEPToControlValue();
+                container.releasePointerCapture?.(event.pointerId);
+            });
+            container.addEventListener('pointercancel', event => {
+                if (!isSeeking || event.target !== container) return;
+                isSeeking = false;
+                container.releasePointerCapture?.(event.pointerId);
+            });
             container.addEventListener('pointermove', updateEPWaveformTooltip);
             container.addEventListener('pointerleave', () => {
                 document.getElementById('ep-waveform-tooltip').classList.add('hidden');
