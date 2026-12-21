@@ -84,7 +84,14 @@
         <button id="mobile-menu-close" type="button" aria-label="Fermer le menu">×</button>
         <nav aria-label="Navigation mobile">
             <button onclick="switchView('home')" data-nav-mobile="home">LABO</button>
-            <button onclick="openEP('hiver')" data-nav-mobile="ep">LES EPS</button>
+            <div class="mobile-ep-links">
+                <span>LES EPS</span>
+                <div>
+                    <button onclick="openEP('hiver')" data-nav-mobile="ep-hiver">HIVER</button>
+                    <button onclick="openEP('ete')" data-nav-mobile="ep-ete">ÉTÉ</button>
+                    <button onclick="openEP('rap')" data-nav-mobile="ep-rap">RAP</button>
+                </div>
+            </div>
             <button onclick="switchView('releases')" data-nav-mobile="releases"><span class="mobile-alert-dot"></span>DOOMSDAY</button>
         </nav>
     </div>

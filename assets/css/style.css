@@ -213,7 +213,7 @@
             touch-action: pan-y;
         }
 
-        @media (max-width: 768px) {
+        @media (max-width: 900px) {
             :root {
                 --space-5: 1rem;
                 --space-6: 1.25rem;
@@ -308,6 +308,35 @@
                 font-weight: 700;
                 text-align: left;
                 white-space: nowrap;
+            }
+
+            .mobile-ep-links {
+                padding: 0.75rem 0;
+                border-bottom: 2px solid rgba(244, 241, 234, 0.18);
+            }
+
+            .mobile-ep-links > span {
+                display: block;
+                margin-bottom: 0.5rem;
+                color: #FF6C00;
+                font-family: "Space Mono", monospace;
+                font-size: 0.75rem;
+                font-weight: 700;
+                letter-spacing: 0.12em;
+            }
+
+            .mobile-ep-links > div {
+                display: grid;
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+                gap: 0.5rem;
+            }
+
+            .mobile-menu nav .mobile-ep-links button {
+                width: auto;
+                min-height: 48px;
+                border: 1px solid rgba(244, 241, 234, 0.35);
+                font-size: 1rem;
+                text-align: center;
             }
 
             .mobile-alert-dot {
@@ -462,30 +491,13 @@
             }
 
             #view-ep > div:first-of-type > div > div:first-child {
-                width: 100%;
+                width: auto;
                 min-width: 0;
                 justify-content: flex-start;
             }
 
             .ep-tabs {
-                display: grid;
-                grid-template-columns: repeat(3, minmax(0, 1fr));
-                width: 100%;
-                gap: 0.5rem;
-            }
-
-            .ep-tabs button {
-                min-width: 0;
-                min-height: 44px;
-                padding-left: 0.25rem;
-                padding-right: 0.25rem;
-                white-space: nowrap;
-            }
-
-            .ep-tabs button[aria-pressed="true"] {
-                border-color: var(--ep-accent);
-                background: var(--ep-accent);
-                color: #0D0D0D;
+                display: none;
             }
 
             #view-ep .max-w-7xl.grid {
@@ -769,7 +781,7 @@
             }
         }
 
-        @media (max-width: 768px) and (orientation: landscape) {
+        @media (max-width: 900px) and (orientation: landscape) {
             #ep-visualizer {
                 min-height: 100dvh;
                 min-height: 100vh;
