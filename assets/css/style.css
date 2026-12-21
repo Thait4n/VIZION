@@ -457,22 +457,35 @@
             }
 
             #view-ep > div:first-of-type > div {
-                flex-wrap: nowrap;
+                flex-wrap: wrap;
                 gap: 0.5rem;
             }
 
-            .ep-tabs {
-                flex: 1;
+            #view-ep > div:first-of-type > div > div:first-child {
+                width: 100%;
                 min-width: 0;
-                overflow-x: auto;
-                justify-content: flex-end;
+                justify-content: flex-start;
+            }
+
+            .ep-tabs {
+                display: grid;
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+                width: 100%;
+                gap: 0.5rem;
             }
 
             .ep-tabs button {
-                min-width: 44px;
+                min-width: 0;
                 min-height: 44px;
-                padding-left: 0.5rem;
-                padding-right: 0.5rem;
+                padding-left: 0.25rem;
+                padding-right: 0.25rem;
+                white-space: nowrap;
+            }
+
+            .ep-tabs button[aria-pressed="true"] {
+                border-color: var(--ep-accent);
+                background: var(--ep-accent);
+                color: #0D0D0D;
             }
 
             #view-ep .max-w-7xl.grid {
@@ -583,9 +596,20 @@
                 padding: 0.5rem;
             }
 
-            #ep-volume,
             label[for="ep-volume"] {
-                display: none;
+                display: flex;
+                min-height: 44px;
+                flex: 0 0 auto;
+                align-items: center;
+                gap: 0.35rem;
+                font-size: 10px;
+            }
+
+            #ep-volume {
+                display: block;
+                width: clamp(4rem, 19vw, 5.5rem);
+                height: 44px;
+                touch-action: pan-y;
             }
 
             #ep-waveform-container {

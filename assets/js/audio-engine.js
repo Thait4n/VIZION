@@ -22,6 +22,7 @@
         pulse: 0
     };
     const records = new WeakMap();
+    const volumePreferences = new WeakMap();
     const debugEnabled = new URLSearchParams(window.location.search).get('debug') === '1';
     let audioContext = null;
     let debugElement = null;
@@ -37,12 +38,16 @@
         analyser.fftSize = config.fftSize;
         analyser.smoothingTimeConstant = config.analyserSmoothing;
         const source = audioContext.createMediaElementSource(audioElement);
+        const gain = audioContext.createGain();
+        gain.gain.value = volumePreferences.get(audioElement) ?? 1;
         source.connect(analyser);
-        analyser.connect(audioContext.destination);
+        analyser.connect(gain);
+        gain.connect(audioContext.destination);
 
         const record = {
             analyser,
             source,
+            gain,
             frequencyData: new Uint8Array(analyser.frequencyBinCount),
             raw: { bass: 0, mid: 0, high: 0 },
             values: { bass: 0, mid: 0, high: 0, pulse: 0 },
@@ -118,6 +123,14 @@
         return audioContext.resume();
     }
 
+    function setVolume(audioElement, volume) {
+        if (!audioElement || !Number.isFinite(volume)) return;
+        const normalizedVolume = clamp(volume, 0, 1);
+        volumePreferences.set(audioElement, normalizedVolume);
+        const record = records.get(audioElement);
+        if (record) record.gain.gain.setTargetAtTime(normalizedVolume, audioContext.currentTime, 0.015);
+    }
+
     function reset(audioElement) {
         const record = records.get(audioElement);
         if (!record) return;
@@ -183,6 +196,7 @@
         presets,
         connect,
         resume,
+        setVolume,
         reset,
         update,
         latest,

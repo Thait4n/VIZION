@@ -20,11 +20,6 @@
         function initializeEPPlayer() {
             epAudio = document.getElementById('ep-audio');
             const volumeControl = document.getElementById('ep-volume');
-            const volumeLabel = volumeControl?.closest('label');
-            if (detectIOSVolumeIgnore()) {
-                if (volumeControl) volumeControl.hidden = true;
-                if (volumeLabel) volumeLabel.hidden = true;
-            }
             if (navigator.audioSession) {
                 navigator.audioSession.type = 'playback';
             }
@@ -36,11 +31,13 @@
                 && savedVolume <= 1
                 ? savedVolume
                 : 0.8;
-            epAudio.volume = initialVolume;
+            epAudio.volume = 1;
             volumeControl.value = String(initialVolume);
+            VizionAudioEngine.setVolume(epAudio, initialVolume);
 
             volumeControl.addEventListener('input', () => {
-                epAudio.volume = Number(volumeControl.value);
+                const volume = Number(volumeControl.value);
+                VizionAudioEngine.setVolume(epAudio, volume);
                 localStorage.setItem(EP_VOLUME_STORAGE_KEY, volumeControl.value);
             });
             const seekControl = document.getElementById('ep-seek');
@@ -144,6 +141,9 @@
             document.getElementById('ep-header-title').textContent = ep.title;
             document.getElementById('ep-header-title').style.color = ep.color;
             document.getElementById('ep-mood-tag').textContent = ep.tag;
+            ['hiver', 'ete', 'rap'].forEach(key => {
+                document.getElementById(`tab-${key}`).setAttribute('aria-pressed', String(key === epKey));
+            });
 
             // Mettre à jour la liste des tracks
             const list = document.getElementById('ep-tracklist');
@@ -363,19 +363,6 @@
             if (epAudio && Number.isFinite(epAudio.duration) && epAudio.duration > 0) return epAudio.duration;
             const durationMatch = /^(\d+):([0-5]\d)$/.exec(currentTrack?.duration || '');
             return durationMatch ? Number(durationMatch[1]) * 60 + Number(durationMatch[2]) : 0;
-        }
-
-        function detectIOSVolumeIgnore() {
-            const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent)
-                || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-            if (!isIOS) return false;
-            const testVolume = epAudio?.volume;
-            if (epAudio) {
-                epAudio.volume = 0.5;
-                if (epAudio.volume === 1) return true;
-                epAudio.volume = testVolume ?? 0.8;
-            }
-            return true;
         }
 
         function initializeEPWaveform() {
