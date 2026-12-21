@@ -45,8 +45,15 @@
             });
             const seekControl = document.getElementById('ep-seek');
             seekControl.addEventListener('pointerdown', event => {
+                event.preventDefault();
                 isSeeking = true;
                 seekControl.setPointerCapture?.(event.pointerId);
+                seekEPFromPointerEvent(event);
+            });
+            seekControl.addEventListener('pointermove', event => {
+                if (!isSeeking) return;
+                event.preventDefault();
+                seekEPFromPointerEvent(event);
             });
             seekControl.addEventListener('input', () => {
                 isSeeking = true;
@@ -62,6 +69,7 @@
                 seekEPToControlValue();
             });
             seekControl.addEventListener('pointerup', event => {
+                seekEPFromPointerEvent(event);
                 seekEPToControlValue();
                 seekControl.releasePointerCapture?.(event.pointerId);
             });
@@ -295,6 +303,17 @@
             }
             epAudio.currentTime = (Number(document.getElementById('ep-seek').value) / 1000) * epAudio.duration;
             isSeeking = false;
+            handleEPTimeUpdate();
+        }
+
+        function seekEPFromPointerEvent(event) {
+            if (!epAudio || !Number.isFinite(epAudio.duration) || epAudio.duration <= 0) return;
+            const seekControl = document.getElementById('ep-seek');
+            const bounds = seekControl.getBoundingClientRect();
+            if (!bounds.width) return;
+            const ratio = Math.max(0, Math.min(1, (event.clientX - bounds.left) / bounds.width));
+            seekControl.value = String(Math.round(ratio * 1000));
+            epAudio.currentTime = ratio * epAudio.duration;
             handleEPTimeUpdate();
         }
 

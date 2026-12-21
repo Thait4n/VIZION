@@ -518,7 +518,18 @@ function resizeEPVisualizer() {
         || !epVisualizerRenderer || !epVisualizerCamera || !epVisualizerComposer) return;
 
     epVisualizerCamera.aspect = container.clientWidth / container.clientHeight;
-    epVisualizerCamera.position.z = isSmallVisualizerScreen() ? 4.15 : 3.55;
+    const stage = document.getElementById('ep-visualizer');
+    const isFullscreen = Boolean(
+        stage
+        && (document.fullscreenElement === stage
+            || document.webkitFullscreenElement === stage
+            || stage.classList.contains('is-pseudo-fs'))
+    );
+    if (isFullscreen && epVisualizerCamera.aspect < 1.2) {
+        epVisualizerCamera.position.z = 5.2;
+    } else {
+        epVisualizerCamera.position.z = isSmallVisualizerScreen() ? 4.15 : 3.55;
+    }
     epVisualizerCamera.updateProjectionMatrix();
     epVisualizerRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isSmallVisualizerScreen() ? 1.5 : 2));
     epVisualizerRenderer.setSize(container.clientWidth, container.clientHeight);
