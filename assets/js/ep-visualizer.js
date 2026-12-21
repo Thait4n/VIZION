@@ -158,7 +158,7 @@ function initializeEPVisualizer() {
             0.1,
             100
         );
-        epVisualizerCamera.position.z = 3.55;
+        epVisualizerCamera.position.z = isSmallVisualizerScreen() ? 4.15 : 3.55;
 
         epVisualizerRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
         epVisualizerRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isSmallVisualizerScreen() ? 1.5 : 2));
@@ -518,6 +518,7 @@ function resizeEPVisualizer() {
         || !epVisualizerRenderer || !epVisualizerCamera || !epVisualizerComposer) return;
 
     epVisualizerCamera.aspect = container.clientWidth / container.clientHeight;
+    epVisualizerCamera.position.z = isSmallVisualizerScreen() ? 4.15 : 3.55;
     epVisualizerCamera.updateProjectionMatrix();
     epVisualizerRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isSmallVisualizerScreen() ? 1.5 : 2));
     epVisualizerRenderer.setSize(container.clientWidth, container.clientHeight);

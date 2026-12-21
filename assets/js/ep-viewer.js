@@ -44,21 +44,30 @@
                 localStorage.setItem(EP_VOLUME_STORAGE_KEY, volumeControl.value);
             });
             const seekControl = document.getElementById('ep-seek');
-            seekControl.addEventListener('pointerdown', () => {
+            seekControl.addEventListener('pointerdown', event => {
                 isSeeking = true;
+                seekControl.setPointerCapture?.(event.pointerId);
             });
             seekControl.addEventListener('input', () => {
                 isSeeking = true;
                 if (currentTrackPeaks && epAudio && Number.isFinite(epAudio.duration) && epAudio.duration > 0) {
-                    epAudio.currentTime = (Number(seekControl.value) / 1000) * epAudio.duration;
+                    const targetTime = (Number(seekControl.value) / 1000) * epAudio.duration;
+                    if (Math.abs(epAudio.currentTime - targetTime) > 0.05) {
+                        epAudio.currentTime = targetTime;
+                    }
                 }
                 handleEPTimeUpdate();
             });
-            seekControl.addEventListener('change', seekEPToControlValue);
-            seekControl.addEventListener('pointerup', () => {
-                requestAnimationFrame(() => {
-                    if (isSeeking) seekEPToControlValue();
-                });
+            seekControl.addEventListener('change', () => {
+                seekEPToControlValue();
+            });
+            seekControl.addEventListener('pointerup', event => {
+                seekEPToControlValue();
+                seekControl.releasePointerCapture?.(event.pointerId);
+            });
+            seekControl.addEventListener('pointercancel', event => {
+                isSeeking = false;
+                seekControl.releasePointerCapture?.(event.pointerId);
             });
             initializeEPWaveform();
             initializeCommentTimestampControls();
@@ -355,12 +364,6 @@
             const container = document.getElementById('ep-waveform-container');
             if (!canvas || !container) return;
             container.style.touchAction = 'pan-y';
-            container.addEventListener('pointerdown', event => {
-                container.setPointerCapture?.(event.pointerId);
-            });
-            container.addEventListener('pointerup', event => {
-                container.releasePointerCapture?.(event.pointerId);
-            });
             container.addEventListener('pointermove', updateEPWaveformTooltip);
             container.addEventListener('pointerleave', () => {
                 document.getElementById('ep-waveform-tooltip').classList.add('hidden');
