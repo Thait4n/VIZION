@@ -19,7 +19,8 @@
                     { id: 'hiver-v1-sosmooth-unmix', title: 'V1_SOSMOOTH_UNMIX', duration: '02:01', status: '[DEMO_V2]', audioUrl: 'assets/music/V1_SO_SMOOTH.wav' },
                     { id: 'hiver-v1-ftomberlapression-unmix', title: 'V1_FTOMBERLAPRESSION_UNMIX', duration: '01:42', status: '[ALMOST_DONE]', audioUrl: 'assets/music/FTOMBERLAPRESSION.wav' },
                     { id: 'hiver-v2-mavy-tuesparti-unmix', title: 'MAVIE_TUESPARTI_V2_UNMIX', duration: '01:42', status: '[ALMOST_DONE]', audioUrl: 'assets/music/MADDY_TUESPARTI_V2.wav' },
-                    { id: 'hiver-v3-espagne-remastered-unmix', title: 'ESPAGNE_REMASTERED_V3_UNMIX', duration: '02:20', status: '[ALMOST_DONE]', audioUrl: 'assets/music/ESPAGNE_REMASTERED_V3.wav' }
+                    { id: 'hiver-v3-espagne-remastered-unmix', title: 'ESPAGNE_REMASTERED_V3_UNMIX', duration: '02:20', status: '[ALMOST_DONE]', audioUrl: 'assets/music/ESPAGNE_REMASTERED_V3.wav' },
+                    { id: 'hiver-v1-ils-nous-ont-vu-cannes-unmix', title: 'ILSNOUSONTVUCANNES', duration: '02:15', status: '[RAW_V1]', audioUrl: 'assets/music/ILSNOUSONTVUCANNES.wav' }
                 ]
             },
             ete: {
