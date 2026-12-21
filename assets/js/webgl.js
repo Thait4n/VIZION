@@ -21,7 +21,7 @@
 
             renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
             renderer.setSize(container.clientWidth, container.clientHeight);
-            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, window.matchMedia('(max-width: 768px)').matches ? 1.5 : 2));
             container.appendChild(renderer.domElement);
             heroWebGLClock = new THREE.Clock();
 
@@ -92,7 +92,7 @@
 
             camera.aspect = container.clientWidth / container.clientHeight;
             camera.updateProjectionMatrix();
-            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, window.matchMedia('(max-width: 768px)').matches ? 1.5 : 2));
             renderer.setSize(container.clientWidth, container.clientHeight);
         }
 

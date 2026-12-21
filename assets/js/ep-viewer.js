@@ -20,6 +20,14 @@
         function initializeEPPlayer() {
             epAudio = document.getElementById('ep-audio');
             const volumeControl = document.getElementById('ep-volume');
+            const volumeLabel = volumeControl?.closest('label');
+            if (detectIOSVolumeIgnore()) {
+                if (volumeControl) volumeControl.hidden = true;
+                if (volumeLabel) volumeLabel.hidden = true;
+            }
+            if (navigator.audioSession) {
+                navigator.audioSession.type = 'playback';
+            }
             const savedVolumeValue = localStorage.getItem(EP_VOLUME_STORAGE_KEY);
             const savedVolume = Number(savedVolumeValue);
             const initialVolume = savedVolumeValue !== null
@@ -125,10 +133,11 @@
             list.innerHTML = '';
             ep.tracks.forEach((track, index) => {
                 const item = document.createElement('button');
-                item.className = 'w-full text-left p-4 border-2 border-mk-paper/20 hover:border-mk-orange bg-[#141414] transition-all flex items-center justify-between gap-2';
+                item.className = 'w-full text-left p-4 border-2 border-mk-paper/20 hover:border-mk-orange bg-[#141414] transition-all';
                 item.onclick = () => selectTrack(track, true);
                 item.innerHTML = `
-                    <div>
+                    <span class="font-mono text-xs text-mk-paper/60">${index + 1}</span>
+                    <div class="min-w-0">
                         <div class="font-mono text-[10px] ep-accent-text">${track.status}</div>
                         <div class="font-condensed font-bold text-lg uppercase text-mk-paper">${index + 1}. ${track.title}</div>
                     </div>
@@ -195,6 +204,7 @@
             renderCurrentTrackTitle(track.title);
             document.getElementById('current-track-status').textContent = track.status;
             updateEPTimeDisplay();
+            updateMediaSession(track);
             
             updateLikeUI();
             renderComments();
@@ -219,6 +229,9 @@
                     return;
                 }
                 if (epAudio.paused) {
+                    VizionAudioEngine.resume().catch(error => {
+                        console.error('Impossible de reprendre l’AudioContext du lecteur.', error);
+                    });
                     connectEPVisualizerAudio(epAudio);
                     epAudio.play().catch(error => {
                         console.error(`Impossible de lire le fichier audio : ${currentTrack.audioUrl}`, error);
@@ -276,6 +289,27 @@
             handleEPTimeUpdate();
         }
 
+        function updateMediaSession(track) {
+            if (!('mediaSession' in navigator) || !track) return;
+            const ep = EP_DATA[currentEPKey];
+            navigator.mediaSession.metadata = new MediaMetadata({
+                title: track.title,
+                artist: 'Thatan',
+                album: ep.title,
+                artwork: ep.coverUrl ? [{ src: ep.coverUrl, sizes: '512x512', type: 'image/png' }] : []
+            });
+            navigator.mediaSession.setActionHandler('play', () => toggleEPPlayback());
+            navigator.mediaSession.setActionHandler('pause', () => toggleEPPlayback());
+            navigator.mediaSession.setActionHandler('seekbackward', event => {
+                if (!epAudio) return;
+                epAudio.currentTime = Math.max(0, epAudio.currentTime - (event.seekOffset || 10));
+            });
+            navigator.mediaSession.setActionHandler('seekforward', event => {
+                if (!epAudio) return;
+                epAudio.currentTime = Math.min(epAudio.duration || Infinity, epAudio.currentTime + (event.seekOffset || 10));
+            });
+        }
+
         function formatPlaybackTime(seconds) {
             if (!Number.isFinite(seconds) || seconds < 0) return '00:00';
             const minutes = Math.floor(seconds / 60);
@@ -303,10 +337,30 @@
             return durationMatch ? Number(durationMatch[1]) * 60 + Number(durationMatch[2]) : 0;
         }
 
+        function detectIOSVolumeIgnore() {
+            const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent)
+                || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+            if (!isIOS) return false;
+            const testVolume = epAudio?.volume;
+            if (epAudio) {
+                epAudio.volume = 0.5;
+                if (epAudio.volume === 1) return true;
+                epAudio.volume = testVolume ?? 0.8;
+            }
+            return true;
+        }
+
         function initializeEPWaveform() {
             const canvas = document.getElementById('ep-waveform');
             const container = document.getElementById('ep-waveform-container');
             if (!canvas || !container) return;
+            container.style.touchAction = 'pan-y';
+            container.addEventListener('pointerdown', event => {
+                container.setPointerCapture?.(event.pointerId);
+            });
+            container.addEventListener('pointerup', event => {
+                container.releasePointerCapture?.(event.pointerId);
+            });
             container.addEventListener('pointermove', updateEPWaveformTooltip);
             container.addEventListener('pointerleave', () => {
                 document.getElementById('ep-waveform-tooltip').classList.add('hidden');
@@ -595,6 +649,7 @@
 
         function renderCurrentTrackTitle(title) {
             const element = document.getElementById('current-track-title');
+            const visualizer = document.getElementById('ep-visualizer');
             element.replaceChildren();
             title.split('_').forEach((part, index, parts) => {
                 if (index > 0) element.appendChild(document.createTextNode('_'));
@@ -602,6 +657,7 @@
                 if (index < parts.length - 1) element.appendChild(document.createElement('wbr'));
             });
             element.title = title;
+            if (visualizer) visualizer.setAttribute('data-mobile-title', title);
             element.classList.toggle('ep-track-title--long', title.length > 32);
         }
 

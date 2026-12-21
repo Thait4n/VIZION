@@ -2,6 +2,7 @@
            INITIALISATION AU CHARGEMENT
            ========================================================= */
         window.onload = function () {
+            initializeMobileNavigation();
             document.getElementById('doomsday-title').textContent = DOOMSDAY_DROP_TITLE;
             initializeEPPlayer();
             initializeCommentAuthor();

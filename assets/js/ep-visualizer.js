@@ -519,7 +519,7 @@ function resizeEPVisualizer() {
 
     epVisualizerCamera.aspect = container.clientWidth / container.clientHeight;
     epVisualizerCamera.updateProjectionMatrix();
-    epVisualizerRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    epVisualizerRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isSmallVisualizerScreen() ? 1.5 : 2));
     epVisualizerRenderer.setSize(container.clientWidth, container.clientHeight);
     epVisualizerComposer.setSize(container.clientWidth, container.clientHeight);
 }

@@ -2,7 +2,7 @@
 <html lang="fr" class="scroll-smooth">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>VIZION — Archive Sonore & Maquettes par 21.Thatan</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -54,7 +54,7 @@
     <!-- ==========================================
          BARRE DE NAVIGATION FIXE
          ========================================== -->
-    <header class="fixed top-0 left-0 right-0 z-50 bg-mk-black/90 backdrop-blur-md border-b-2 border-mk-orange">
+    <header id="site-header" class="fixed top-0 left-0 right-0 z-50 bg-mk-black/90 backdrop-blur-md border-b-2 border-mk-orange">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
             <!-- Logo VIZION -->
             <button onclick="switchView('home')" class="flex items-center gap-2 group cursor-pointer">
@@ -63,7 +63,10 @@
             </button>
 
             <!-- Navigation Desktop & Mobile -->
-            <nav class="flex items-center gap-2 sm:gap-6">
+            <button id="mobile-menu-toggle" type="button" class="md:hidden" aria-expanded="false" aria-controls="mobile-menu" aria-label="Ouvrir le menu">
+                <span></span><span></span><span></span>
+            </button>
+            <nav class="desktop-nav hidden md:flex items-center gap-2 sm:gap-6">
                 <button onclick="switchView('home')" data-nav="home" class="nav-link font-condensed uppercase tracking-wider text-sm sm:text-base px-2 py-1 text-mk-orange border-b-2 border-mk-orange transition-colors">
                     Labo
                 </button>
@@ -77,6 +80,14 @@
             </nav>
         </div>
     </header>
+    <div id="mobile-menu" class="mobile-menu" aria-hidden="true">
+        <button id="mobile-menu-close" type="button" aria-label="Fermer le menu">×</button>
+        <nav aria-label="Navigation mobile">
+            <button onclick="switchView('home')" data-nav-mobile="home">LABO</button>
+            <button onclick="openEP('hiver')" data-nav-mobile="ep">LES EPS</button>
+            <button onclick="switchView('releases')" data-nav-mobile="releases"><span class="mobile-alert-dot"></span>DOOMSDAY</button>
+        </nav>
+    </div>
 
     <!-- ==========================================
          VUE 1 : PAGE D'ACCUEIL ("LABO / VIZION")
@@ -105,9 +116,10 @@
                         VIZION<br>
                         <span class="text-mk-orange">BRUT.</span>
                     </h1>
-                    <p class="mt-6 max-w-xl bg-mk-black/85 border-l-4 border-mk-orange p-4 text-sm sm:text-base leading-relaxed text-mk-paper/90">
+                    <p class="hero-intro mt-6 max-w-xl bg-mk-black/85 border-l-4 border-mk-orange p-4 text-sm sm:text-base leading-relaxed text-mk-paper/90">
                         <strong class="text-mk-orange font-condensed uppercase text-lg tracking-wide">Ici ce sont des MAQUETTES.</strong><br>
-                        Ça ne sonne pas encore parfait, et c'est le but. J'en avais marre de faire écouter mes sons uniquement à mes potes, alors je vous ouvre le dossier. Commentez, likez, choisissez votre mood.
+                        <span class="hero-intro-full">Ça ne sonne pas encore parfait, et c'est le but. J'en avais marre de faire écouter mes sons uniquement à mes potes, alors je vous ouvre le dossier. Commentez, likez, choisissez votre mood.</span>
+                        <span class="hero-intro-short">J'ouvre le dossier. Commentez, likez, choisissez votre mood.</span>
                     </p>
                     <div class="mt-8 flex flex-wrap gap-4">
                         <a href="#ab-test" class="brutal-btn bg-mk-orange text-mk-black font-condensed font-bold uppercase tracking-wider text-lg px-6 py-3 brutal-border-white hover:bg-mk-yellow transition-colors">
@@ -317,7 +329,7 @@
                     <h2 id="ep-header-title" class="font-display font-extrabold text-2xl sm:text-3xl text-mk-orange uppercase">EP_HIVER</h2>
                 </div>
                 <!-- Switch rapide entre les 3 EPs -->
-                <div class="flex gap-2">
+                <div class="ep-tabs flex gap-2">
                     <button onclick="openEP('hiver')" id="tab-hiver" class="px-3 py-1 font-condensed uppercase text-sm font-bold border border-mk-paper/40 hover:bg-mk-orange hover:text-mk-black">Hiver</button>
                     <button onclick="openEP('ete')" id="tab-ete" class="px-3 py-1 font-condensed uppercase text-sm font-bold border border-mk-paper/40 hover:bg-mk-yellow hover:text-mk-black">Été</button>
                     <button onclick="openEP('rap')" id="tab-rap" class="px-3 py-1 font-condensed uppercase text-sm font-bold border border-mk-paper/40 hover:bg-mk-red hover:text-mk-paper">Rap</button>
@@ -326,7 +338,7 @@
         </div>
 
         <!-- Interface Principale Visualiseur + Liste des Tracks -->
-        <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 min-h-[calc(100vh-140px)]">
+        <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 min-h-[calc(100vh-140px)] min-h-[calc(100dvh-140px)]">
             
             <!-- ZONE GAUCHE : Visualiseur Audio (style vizz.fm) + Commentaires -->
             <div class="lg:col-span-8 flex flex-col border-b-2 lg:border-b-0 lg:border-r-2 border-mk-paper/20">
@@ -411,7 +423,7 @@
                     <form onsubmit="submitComment(event)" class="flex flex-col gap-3 mb-6">
                         <div class="flex flex-col sm:flex-row gap-3">
                             <input id="comment-author" type="text" placeholder="Ton blase" required class="sm:w-1/4 bg-mk-black border-2 border-mk-paper/30 focus:border-mk-orange px-3 py-2 font-mono text-sm text-mk-paper outline-none">
-                            <input id="comment-text" type="text" placeholder="Ex: Le drop à 0:42 est trop chaud mais baisse le snare..." required class="min-w-0 flex-1 bg-mk-black border-2 border-mk-paper/30 focus:border-mk-orange px-3 py-2 font-mono text-sm text-mk-paper outline-none">
+                            <textarea id="comment-text" rows="2" placeholder="Ton avis à 0:42…" required class="comment-textarea min-w-0 flex-1 resize-y bg-mk-black border-2 border-mk-paper/30 focus:border-mk-orange px-3 py-2 font-mono text-sm text-mk-paper outline-none"></textarea>
                         </div>
                         <div class="flex flex-wrap items-center justify-between gap-3">
                             <div class="flex items-center gap-2">
